@@ -6,11 +6,17 @@
 //!
 //! O mesmo struct serve para treino (forward com cache + backward) e para inferência
 //! (`predict`). Os pesos são salvos/carregados em JSON (`models/model.json`).
+//!
+//! **Dropout** (opcional, só no treino) entra depois de cada ReLU oculta. Como usamos
+//! dropout *invertido*, na inferência ele é a identidade: não há nada a gravar no
+//! `model.json`, e arquivos antigos continuam carregando sem mudança.
 
 use serde::{Deserialize, Serialize};
 
 use crate::Shape;
 use crate::core::dense::Dense;
+use crate::core::dropout::Dropout;
+use crate::core::init::Init;
 use crate::core::matrix::Matrix;
 use crate::core::relu::Relu;
 use crate::core::softmax::softmax;
@@ -19,8 +25,8 @@ use crate::utils::rng::Rng;
 
 /// Versão do formato do arquivo `model.json`.
 pub const FORMAT_VERSION: u32 = 1;
-/// Camadas ocultas padrão.
-pub const DEFAULT_HIDDEN: [usize; 2] = [128, 64];
+/// Camadas ocultas padrão (escolhidas pela busca de hiperparâmetros, trial 17).
+pub const DEFAULT_HIDDEN: [usize; 2] = [256, 64];
 
 /// Erros ao carregar um modelo.
 #[derive(Debug)]
@@ -98,21 +104,35 @@ pub struct Model {
     layers: Vec<Dense>,
     /// Uma ReLU depois de cada camada, exceto a última (que gera os logits).
     relus: Vec<Relu>,
+    /// Um dropout depois de cada ReLU (identidade se `p = 0` ou na inferência).
+    dropouts: Vec<Dropout>,
 }
 
 impl Model {
     /// Cria um MLP novo, com pesos aleatórios (He) a partir da seed.
     /// `hidden` são os tamanhos das camadas ocultas (ex.: `[128, 64]`).
     pub fn new(hidden: &[usize], seed: u64) -> Model {
+        Model::new_with_init(hidden, seed, Init::He)
+    }
+
+    /// Como [`Model::new`], escolhendo a inicialização (He ou Xavier — esta só para ablação).
+    pub fn new_with_init(hidden: &[usize], seed: u64, init: Init) -> Model {
         let mut rng = Rng::new(seed);
         let sizes = layer_sizes(hidden);
-        let layers: Vec<Dense> = sizes.windows(2).map(|w| Dense::new(w[0], w[1], &mut rng)).collect();
+        let layers: Vec<Dense> = sizes
+            .windows(2)
+            .map(|w| Dense::with_init(w[0], w[1], &mut rng, init))
+            .collect();
         Model::from_layers(layers)
     }
 
     fn from_layers(layers: Vec<Dense>) -> Model {
-        let relus = (0..layers.len().saturating_sub(1)).map(|_| Relu::new()).collect();
-        Model { layers, relus }
+        let n = layers.len().saturating_sub(1);
+        Model {
+            layers,
+            relus: (0..n).map(|_| Relu::new()).collect(),
+            dropouts: (0..n).map(|_| Dropout::new()).collect(),
+        }
     }
 
     /// Tamanhos de todas as camadas, da entrada à saída (ex.: `[784, 128, 64, 3]`).
@@ -154,14 +174,21 @@ impl Model {
         h
     }
 
-    /// Forward de treino (guarda os caches de cada camada para o backward).
+    /// Forward de treino (guarda os caches de cada camada para o backward), sem dropout.
     pub fn forward_train(&mut self, x: &Matrix) -> Matrix {
+        self.forward_train_dropout(x, 0.0, &mut Rng::new(0))
+    }
+
+    /// Forward de treino com dropout invertido de taxa `p` depois de cada ReLU oculta.
+    /// As máscaras vêm de `rng` (determinístico). `p = 0` não consome o PRNG.
+    pub fn forward_train_dropout(&mut self, x: &Matrix, p: f32, rng: &mut Rng) -> Matrix {
         let mut h = x.clone();
         let n = self.layers.len();
         for i in 0..n {
             h = self.layers[i].forward_train(&h);
             if i + 1 < n {
                 h = self.relus[i].forward_train(&h);
+                h = self.dropouts[i].forward_train(&h, p, rng);
             }
         }
         h
@@ -175,7 +202,7 @@ impl Model {
         for i in (0..n).rev() {
             let need_input = i > 0;
             match self.layers[i].backward(&grad, need_input) {
-                Some(dx) => grad = self.relus[i - 1].backward(&dx),
+                Some(dx) => grad = self.relus[i - 1].backward(&self.dropouts[i - 1].backward(&dx)),
                 None => break,
             }
         }
@@ -331,7 +358,8 @@ mod tests {
 
     #[test]
     fn architecture_and_parameter_count() {
-        let m = Model::new(&DEFAULT_HIDDEN, 42);
+        assert_eq!(DEFAULT_HIDDEN, [256, 64]);
+        let m = Model::new(&[128, 64], 42);
         assert_eq!(m.layer_sizes(), vec![784, 128, 64, 3]);
         assert_eq!(m.architecture(), "MLP 784-128-64-3 (ReLU, softmax)");
         // 784·128+128 + 128·64+64 + 64·3+3
@@ -460,5 +488,68 @@ mod tests {
             let num = (lp - lm) / (2.0 * h);
             assert!((num - analytic).abs() < 2e-3, "{num} vs {analytic}");
         }
+    }
+
+    /// Gradcheck do modelo inteiro **com dropout** e máscara fixa: o gradiente analítico
+    /// (backward pela máscara) confere com diferenças finitas da rede mascarada.
+    #[test]
+    fn dropout_gradient_check_with_fixed_mask() {
+        let mut m = Model::new(&[6], 4);
+        let mut rng = Rng::new(2);
+        let x = Matrix::from_vec(
+            2,
+            INPUT_SIZE,
+            (0..2 * INPUT_SIZE)
+                .map(|_| if rng.chance(0.05) { rng.next_f32() } else { 0.0 })
+                .collect(),
+        );
+        let t = [1usize, 2];
+        m.zero_grad();
+        let logits = m.forward_train_dropout(&x, 0.5, &mut Rng::new(3));
+        let mask = m.dropouts[0].mask().to_vec();
+        assert_eq!(mask.len(), 12);
+        assert!(mask.contains(&0.0) && mask.contains(&2.0));
+        let (_, g) = softmax_cross_entropy(&logits, &t);
+        m.backward(&g);
+        // Perda da rede com a mesma máscara fixa (forward manual).
+        let masked_loss = |p: &Model| -> f32 {
+            let h = Relu::forward(&p.layers()[0].forward(&x));
+            let h = p.dropouts[0].forward_with_mask(&h);
+            softmax_cross_entropy(&p.layers()[1].forward(&h), &t).0
+        };
+        assert!((masked_loss(&m) - softmax_cross_entropy(&logits, &t).0).abs() < 1e-6);
+        let h = 1e-2f32;
+        let analytic = m.layers()[1].grad_weights.clone();
+        for (k, &a) in analytic.iter().enumerate() {
+            let mut p = m.clone();
+            p.layers_mut()[1].weights[k] += h;
+            let lp = masked_loss(&p);
+            p.layers_mut()[1].weights[k] -= 2.0 * h;
+            let num = (lp - masked_loss(&p)) / (2.0 * h);
+            assert!((num - a).abs() < 2e-3, "{num} vs {a}");
+            // Unidade oculta descartada ⇒ nenhum gradiente nos pesos que saem dela.
+            if mask[k / 3] == 0.0 && mask[6 + k / 3] == 0.0 {
+                assert_eq!(a, 0.0);
+            }
+        }
+        for (k, &a) in m.layers()[0].grad_biases.clone().iter().enumerate() {
+            let mut p = m.clone();
+            p.layers_mut()[0].biases[k] += h;
+            let lp = masked_loss(&p);
+            p.layers_mut()[0].biases[k] -= 2.0 * h;
+            let num = (lp - masked_loss(&p)) / (2.0 * h);
+            assert!((num - a).abs() < 2e-3, "{num} vs {a}");
+        }
+        // Inferência ignora o dropout: logits() == forward sem máscara.
+        assert_eq!(m.logits(&x).data, Model::new(&[6], 4).logits(&x).data);
+    }
+
+    #[test]
+    fn xavier_model_differs_from_he_but_same_shape() {
+        let a = Model::new(&[8], 1);
+        let b = Model::new_with_init(&[8], 1, Init::Xavier);
+        assert_eq!(a.layer_sizes(), b.layer_sizes());
+        assert_ne!(a.layers()[0].weights, b.layers()[0].weights);
+        assert_eq!(Model::new_with_init(&[8], 1, Init::He).to_json(), a.to_json());
     }
 }

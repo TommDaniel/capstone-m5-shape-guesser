@@ -1,14 +1,94 @@
-//! Laço de treino: mini-batches embaralhados, Adam, decaimento da taxa de aprendizado
-//! e *early stopping* pela perda de validação (restaurando o melhor checkpoint).
+//! Laço de treino: mini-batches embaralhados, Adam (ou SGD com momento, para ablação),
+//! dropout, decaimento da taxa de aprendizado e *early stopping* pela perda de validação
+//! (restaurando o melhor checkpoint).
 
 use crate::core::adam::{AdamConfig, AdamState};
+use crate::core::init::Init;
 use crate::core::loss::softmax_cross_entropy;
 use crate::core::matrix::Matrix;
+use crate::core::sgd::{SgdConfig, SgdState};
 use crate::data::augment::{AugmentConfig, augment};
 use crate::data::geometry::generator::Sample;
 use crate::model::{DEFAULT_HIDDEN, Model};
 use crate::preprocess::{INPUT_SIZE, rasterize};
 use crate::utils::rng::{Rng, derive_seed};
+
+/// Otimizador usado no treino.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Optimizer {
+    /// Adam com weight decay desacoplado (AdamW) — o padrão.
+    Adam,
+    /// SGD com momento (só para a ablação).
+    Sgd { momentum: f32 },
+}
+
+impl Optimizer {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Optimizer::Adam => "adam",
+            Optimizer::Sgd { .. } => "sgd_momentum",
+        }
+    }
+}
+
+/// Estado do otimizador: um par (pesos, biases) por camada.
+enum OptState {
+    Adam(Vec<(AdamState, AdamState)>),
+    Sgd(Vec<(SgdState, SgdState)>, f32),
+}
+
+impl OptState {
+    fn new(opt: Optimizer, model: &Model) -> OptState {
+        let sizes: Vec<(usize, usize)> = model
+            .layers()
+            .iter()
+            .map(|l| (l.weights.len(), l.biases.len()))
+            .collect();
+        match opt {
+            Optimizer::Adam => OptState::Adam(
+                sizes
+                    .iter()
+                    .map(|&(w, b)| (AdamState::new(w), AdamState::new(b)))
+                    .collect(),
+            ),
+            Optimizer::Sgd { momentum } => OptState::Sgd(
+                sizes
+                    .iter()
+                    .map(|&(w, b)| (SgdState::new(w), SgdState::new(b)))
+                    .collect(),
+                momentum,
+            ),
+        }
+    }
+
+    /// Um passo em todas as camadas (sem weight decay nos biases).
+    fn step(&mut self, model: &mut Model, lr: f32, weight_decay: f32) {
+        match self {
+            OptState::Adam(states) => {
+                let cfg = AdamConfig {
+                    learning_rate: lr,
+                    weight_decay,
+                    ..AdamConfig::default()
+                };
+                for (layer, (sw, sb)) in model.layers_mut().iter_mut().zip(states.iter_mut()) {
+                    sw.step(&mut layer.weights, &layer.grad_weights, &cfg, true);
+                    sb.step(&mut layer.biases, &layer.grad_biases, &cfg, false);
+                }
+            }
+            OptState::Sgd(states, momentum) => {
+                let cfg = SgdConfig {
+                    learning_rate: lr,
+                    momentum: *momentum,
+                    weight_decay,
+                };
+                for (layer, (sw, sb)) in model.layers_mut().iter_mut().zip(states.iter_mut()) {
+                    sw.step(&mut layer.weights, &layer.grad_weights, &cfg, true);
+                    sb.step(&mut layer.biases, &layer.grad_biases, &cfg, false);
+                }
+            }
+        }
+    }
+}
 
 /// Hiperparâmetros do treino.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,13 +105,44 @@ pub struct TrainConfig {
     pub patience: usize,
     /// Aumento de dados on-the-fly (só em `train_samples`). `None` desliga.
     pub augment: Option<AugmentConfig>,
+    /// Taxa de dropout invertido depois de cada ReLU oculta (0 desliga).
+    pub dropout: f32,
+    pub optimizer: Optimizer,
+    pub init: Init,
+    /// `false` = treina todas as `epochs` e devolve os pesos **finais** (ablação).
+    pub early_stopping: bool,
 }
 
+/// Padrão = melhor config da busca aleatória (`models/tuning/summary.json`, trial 17),
+/// escolhida pela menor perda de validação. A config manual anterior está em
+/// [`TrainConfig::hand_picked`].
 impl Default for TrainConfig {
     fn default() -> Self {
         TrainConfig {
             seed: 42,
             hidden: DEFAULT_HIDDEN.to_vec(),
+            epochs: 40,
+            batch_size: 32,
+            learning_rate: 0.00196,
+            lr_decay: 0.95,
+            weight_decay: 0.000818,
+            patience: 6,
+            augment: Some(AugmentConfig::default()),
+            dropout: 0.2,
+            optimizer: Optimizer::Adam,
+            init: Init::He,
+            early_stopping: true,
+        }
+    }
+}
+
+impl TrainConfig {
+    /// A configuração escolhida "à mão" antes da busca de hiperparâmetros
+    /// (mantida para comparação honesta com o resultado da busca).
+    pub fn hand_picked() -> TrainConfig {
+        TrainConfig {
+            seed: 42,
+            hidden: vec![128, 64],
             epochs: 40,
             batch_size: 64,
             learning_rate: 1e-3,
@@ -39,6 +150,10 @@ impl Default for TrainConfig {
             weight_decay: 1e-4,
             patience: 6,
             augment: Some(AugmentConfig::default()),
+            dropout: 0.0,
+            optimizer: Optimizer::Adam,
+            init: Init::He,
+            early_stopping: true,
         }
     }
 }
@@ -63,6 +178,15 @@ pub struct TrainResult {
     pub history: Vec<EpochStats>,
     pub best_epoch: usize,
     pub stopped_early: bool,
+}
+
+impl TrainResult {
+    /// Perda de validação do modelo devolvido.
+    pub fn best_val_loss(&self) -> f32 {
+        self.history
+            .get(self.best_epoch.wrapping_sub(1))
+            .map_or(f32::INFINITY, |h| h.val_loss)
+    }
 }
 
 /// Perda média e acurácia de um conjunto (em lotes, sem cache de treino).
@@ -145,19 +269,11 @@ fn train_loop(
 ) -> TrainResult {
     assert_eq!(x_train.rows, y_train.len());
     assert!(x_train.rows > 0, "conjunto de treino vazio");
-    let mut model = Model::new(&cfg.hidden, derive_seed(cfg.seed, 10));
+    let mut model = Model::new_with_init(&cfg.hidden, derive_seed(cfg.seed, 10), cfg.init);
     let mut shuffle_rng = Rng::new(derive_seed(cfg.seed, 11));
-    // Um estado Adam para os pesos e outro para os biases de cada camada.
-    let mut states: Vec<(AdamState, AdamState)> = model
-        .layers()
-        .iter()
-        .map(|l| (AdamState::new(l.weights.len()), AdamState::new(l.biases.len())))
-        .collect();
-    let mut adam = AdamConfig {
-        learning_rate: cfg.learning_rate,
-        weight_decay: cfg.weight_decay,
-        ..AdamConfig::default()
-    };
+    let mut dropout_rng = Rng::new(derive_seed(cfg.seed, 13));
+    let mut opt = OptState::new(cfg.optimizer, &model);
+    let mut lr = cfg.learning_rate;
 
     let mut order: Vec<usize> = (0..x_train.rows).collect();
     let mut history = Vec::new();
@@ -175,13 +291,10 @@ fn train_loop(
             let (bx, by) = gather(&x_train, y_train, batch);
             // forward → perda → backward → passo do otimizador
             model.zero_grad();
-            let logits = model.forward_train(&bx);
+            let logits = model.forward_train_dropout(&bx, cfg.dropout, &mut dropout_rng);
             let (loss, dlogits) = softmax_cross_entropy(&logits, &by);
             model.backward(&dlogits);
-            for (layer, (sw, sb)) in model.layers_mut().iter_mut().zip(states.iter_mut()) {
-                sw.step(&mut layer.weights, &layer.grad_weights, &adam, true);
-                sb.step(&mut layer.biases, &layer.grad_biases, &adam, false);
-            }
+            opt.step(&mut model, lr, cfg.weight_decay);
             loss_sum += loss as f64 * batch.len() as f64;
             correct += logits.argmax_rows().iter().zip(&by).filter(|(p, t)| p == t).count();
         }
@@ -192,19 +305,22 @@ fn train_loop(
             train_acc: correct as f32 / x_train.rows as f32,
             val_loss,
             val_acc,
-            lr: adam.learning_rate,
+            lr,
             millis: started.elapsed().as_millis(),
         };
         on_epoch(&stats, cfg.epochs);
         history.push(stats);
 
-        if val_loss < best.0 {
+        if !cfg.early_stopping {
+            // Sem early stopping: o "melhor" é sempre o último (pesos finais).
+            best = (val_loss, epoch, model.clone());
+        } else if val_loss < best.0 {
             best = (val_loss, epoch, model.clone());
         } else if epoch - best.1 >= cfg.patience {
             stopped_early = true;
             break;
         }
-        adam.learning_rate *= cfg.lr_decay;
+        lr *= cfg.lr_decay;
     }
 
     TrainResult {
@@ -267,6 +383,7 @@ mod tests {
             patience: 100,
             seed: 3,
             augment: None,
+            ..TrainConfig::default()
         };
         let mut calls = 0;
         let r = train(&cfg, (&x, &y), (&vx, &vy), |_, total| {
@@ -296,6 +413,7 @@ mod tests {
             patience: 3,
             seed: 1,
             augment: None,
+            ..TrainConfig::default()
         };
         let r = train(&cfg, (&x, &y), (&vx, &vy), |_, _| {});
         assert!(r.stopped_early);
@@ -327,6 +445,65 @@ mod tests {
     }
 
     #[test]
+    fn sgd_no_early_stopping_and_dropout() {
+        let (x, y) = xor_data(400, 1);
+        let (vx, vy) = xor_data(100, 2);
+        let base = TrainConfig {
+            hidden: vec![16],
+            epochs: 40,
+            batch_size: 32,
+            learning_rate: 0.05,
+            lr_decay: 1.0,
+            weight_decay: 0.0,
+            patience: 100,
+            seed: 3,
+            augment: None,
+            optimizer: Optimizer::Sgd { momentum: 0.9 },
+            dropout: 0.0,
+            ..TrainConfig::default()
+        };
+        // SGD com momento também aprende o problema não linear.
+        let r = train(&base, (&x, &y), (&vx, &vy), |_, _| {});
+        assert!(evaluate_loss(&r.model, &vx, &vy).1 > 0.95);
+        assert_eq!(Optimizer::Sgd { momentum: 0.9 }.as_str(), "sgd_momentum");
+        assert_eq!(Optimizer::Adam.as_str(), "adam");
+
+        // Sem early stopping: roda todas as épocas e devolve os pesos finais.
+        let cfg = TrainConfig {
+            epochs: 5,
+            patience: 1,
+            early_stopping: false,
+            optimizer: Optimizer::Adam,
+            learning_rate: 0.01,
+            ..base.clone()
+        };
+        let r = train(&cfg, (&x, &y), (&vx, &vy), |_, _| {});
+        assert_eq!((r.history.len(), r.best_epoch, r.stopped_early), (5, 5, false));
+        assert_eq!(r.best_val_loss(), r.history[4].val_loss);
+
+        // Dropout: determinístico, e diferente de sem dropout.
+        let d = TrainConfig {
+            dropout: 0.3,
+            ..cfg.clone()
+        };
+        let a = train(&d, (&x, &y), (&vx, &vy), |_, _| {});
+        let b = train(&d, (&x, &y), (&vx, &vy), |_, _| {});
+        assert_eq!(a.model.to_json(), b.model.to_json());
+        assert_ne!(a.model.to_json(), r.model.to_json());
+        // Xavier muda a inicialização.
+        let xv = train(
+            &TrainConfig {
+                init: Init::Xavier,
+                ..cfg
+            },
+            (&x, &y),
+            (&vx, &vy),
+            |_, _| {},
+        );
+        assert_ne!(xv.model.to_json(), r.model.to_json());
+    }
+
+    #[test]
     fn csv_and_empty_eval() {
         let h = vec![EpochStats {
             epoch: 1,
@@ -341,6 +518,8 @@ mod tests {
         assert!(csv.starts_with("epoch,train_loss,train_acc,val_loss,val_acc,lr\n1,0.5"));
         let m = Model::new(&[2], 0);
         assert_eq!(evaluate_loss(&m, &Matrix::zeros(0, INPUT_SIZE), &[]), (0.0, 0.0));
-        assert_eq!(TrainConfig::default().hidden, vec![128, 64]);
+        assert_eq!(TrainConfig::default().hidden, vec![256, 64]);
+        assert_eq!(TrainConfig::hand_picked().hidden, vec![128, 64]);
+        assert_ne!(TrainConfig::default(), TrainConfig::hand_picked());
     }
 }

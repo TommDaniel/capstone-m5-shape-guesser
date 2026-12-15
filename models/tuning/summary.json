@@ -1,0 +1,736 @@
+{
+  "baseline": {
+    "batch_size": 64,
+    "best_epoch": 22,
+    "best_val_loss": 0.0749,
+    "dropout": 0.0,
+    "epochs_run": 28,
+    "hidden": [
+      128,
+      64
+    ],
+    "learning_rate": 0.001,
+    "lr_decay": 0.95,
+    "params": 108931,
+    "seconds": 13.5422,
+    "trial": 0,
+    "val_accuracy": 0.967,
+    "val_accuracy_0.2-0.4": 0.8675,
+    "weight_decay": 0.0001
+  },
+  "baseline_note": "trial 0 = config escolhida à mão (referência); trials 1..N sorteados",
+  "baseline_trial": 0,
+  "best": {
+    "config": {
+      "augmentation": {
+        "min_completion": 0.2,
+        "prob": 0.8,
+        "rotate_deg": 10.0,
+        "scale_jitter": 0.12,
+        "shear": 0.12,
+        "truncate_prob": 0.35
+      },
+      "batch_size": 32,
+      "dropout": 0.2,
+      "early_stopping": true,
+      "hidden": [
+        256,
+        64
+      ],
+      "init": "he_normal",
+      "learning_rate": 0.00196,
+      "lr_decay_per_epoch": 0.95,
+      "max_epochs": 40,
+      "momentum": null,
+      "optimizer": "adam",
+      "patience": 6,
+      "seed": 42,
+      "weight_decay": 0.000818
+    },
+    "is_baseline": false,
+    "metrics": {
+      "batch_size": 32,
+      "best_epoch": 20,
+      "best_val_loss": 0.0719,
+      "dropout": 0.2,
+      "epochs_run": 26,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.00196,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 20.6283,
+      "trial": 17,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8675,
+      "weight_decay": 0.000818
+    },
+    "train_command": "shape-ml train --data data/ --seed 42 --out models/ --hidden 256,64 --lr 0.00196 --lr-decay 0.95 --weight-decay 0.000818 --dropout 0.2 --batch-size 32 --epochs 40 --patience 6",
+    "trial": 17
+  },
+  "best_by_val_accuracy_trial": 26,
+  "fixed": {
+    "augmentation": true,
+    "init": "he_normal",
+    "max_epochs": 40,
+    "optimizer": "adam",
+    "patience": 6
+  },
+  "method": "random_search",
+  "ranking": [
+    {
+      "batch_size": 32,
+      "best_epoch": 20,
+      "best_val_loss": 0.0719,
+      "dropout": 0.2,
+      "epochs_run": 26,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.00196,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 20.6283,
+      "trial": 17,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8675,
+      "weight_decay": 0.000818
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 32,
+      "best_val_loss": 0.0731,
+      "dropout": 0.2,
+      "epochs_run": 38,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.00104,
+      "lr_decay": 0.95,
+      "params": 234243,
+      "seconds": 28.8028,
+      "trial": 21,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8738,
+      "weight_decay": 0.000768
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.0744,
+      "dropout": 0.3,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.00125,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 21.3871,
+      "trial": 11,
+      "val_accuracy": 0.969,
+      "val_accuracy_0.2-0.4": 0.8738,
+      "weight_decay": 0.000651
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 22,
+      "best_val_loss": 0.0749,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.001,
+      "lr_decay": 0.95,
+      "params": 108931,
+      "seconds": 13.5422,
+      "trial": 0,
+      "val_accuracy": 0.967,
+      "val_accuracy_0.2-0.4": 0.8675,
+      "weight_decay": 0.0001
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 31,
+      "best_val_loss": 0.0754,
+      "dropout": 0.0,
+      "epochs_run": 37,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.000393,
+      "lr_decay": 1.0,
+      "params": 217603,
+      "seconds": 25.9327,
+      "trial": 19,
+      "val_accuracy": 0.9655,
+      "val_accuracy_0.2-0.4": 0.8675,
+      "weight_decay": 0.0000365
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 33,
+      "best_val_loss": 0.0756,
+      "dropout": 0.3,
+      "epochs_run": 39,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.00126,
+      "lr_decay": 1.0,
+      "params": 234243,
+      "seconds": 28.2269,
+      "trial": 23,
+      "val_accuracy": 0.97,
+      "val_accuracy_0.2-0.4": 0.8801,
+      "weight_decay": 0.0000115
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.076,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        64,
+        32
+      ],
+      "learning_rate": 0.00264,
+      "lr_decay": 0.95,
+      "params": 52419,
+      "seconds": 10.7027,
+      "trial": 20,
+      "val_accuracy": 0.968,
+      "val_accuracy_0.2-0.4": 0.877,
+      "weight_decay": 0.000707
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 37,
+      "best_val_loss": 0.0761,
+      "dropout": 0.3,
+      "epochs_run": 40,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00279,
+      "lr_decay": 0.95,
+      "params": 100867,
+      "seconds": 17.5896,
+      "trial": 4,
+      "val_accuracy": 0.966,
+      "val_accuracy_0.2-0.4": 0.8612,
+      "weight_decay": 0.000279
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 22,
+      "best_val_loss": 0.0765,
+      "dropout": 0.1,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.00117,
+      "lr_decay": 0.9,
+      "params": 234243,
+      "seconds": 24.6513,
+      "trial": 7,
+      "val_accuracy": 0.9705,
+      "val_accuracy_0.2-0.4": 0.8864,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 22,
+      "best_val_loss": 0.0766,
+      "dropout": 0.1,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.000835,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 19.6709,
+      "trial": 12,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8707,
+      "weight_decay": 0.0000609
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 24,
+      "best_val_loss": 0.0766,
+      "dropout": 0.0,
+      "epochs_run": 30,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00273,
+      "lr_decay": 0.95,
+      "params": 100867,
+      "seconds": 12.0927,
+      "trial": 1,
+      "val_accuracy": 0.9685,
+      "val_accuracy_0.2-0.4": 0.8644,
+      "weight_decay": 0.000132
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.0772,
+      "dropout": 0.3,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.003,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 22.0279,
+      "trial": 15,
+      "val_accuracy": 0.967,
+      "val_accuracy_0.2-0.4": 0.8707,
+      "weight_decay": 0.000037
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 22,
+      "best_val_loss": 0.0773,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.00105,
+      "lr_decay": 1.0,
+      "params": 108931,
+      "seconds": 14.1686,
+      "trial": 13,
+      "val_accuracy": 0.9665,
+      "val_accuracy_0.2-0.4": 0.8707,
+      "weight_decay": 0.000339
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 37,
+      "best_val_loss": 0.0773,
+      "dropout": 0.1,
+      "epochs_run": 40,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00177,
+      "lr_decay": 0.9,
+      "params": 100867,
+      "seconds": 16.1667,
+      "trial": 26,
+      "val_accuracy": 0.9715,
+      "val_accuracy_0.2-0.4": 0.8896,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 21,
+      "best_val_loss": 0.0774,
+      "dropout": 0.1,
+      "epochs_run": 27,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.00049,
+      "lr_decay": 1.0,
+      "params": 217603,
+      "seconds": 17.2238,
+      "trial": 27,
+      "val_accuracy": 0.966,
+      "val_accuracy_0.2-0.4": 0.858,
+      "weight_decay": 0.0000998
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 20,
+      "best_val_loss": 0.0779,
+      "dropout": 0.1,
+      "epochs_run": 26,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.00101,
+      "lr_decay": 0.9,
+      "params": 108931,
+      "seconds": 13.2041,
+      "trial": 2,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8644,
+      "weight_decay": 0.0000149
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 22,
+      "best_val_loss": 0.0779,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.000738,
+      "lr_decay": 0.9,
+      "params": 234243,
+      "seconds": 24.962,
+      "trial": 10,
+      "val_accuracy": 0.9685,
+      "val_accuracy_0.2-0.4": 0.8833,
+      "weight_decay": 0.0000236
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.078,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00167,
+      "lr_decay": 0.9,
+      "params": 100867,
+      "seconds": 11.7505,
+      "trial": 28,
+      "val_accuracy": 0.9695,
+      "val_accuracy_0.2-0.4": 0.8738,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 21,
+      "best_val_loss": 0.0781,
+      "dropout": 0.1,
+      "epochs_run": 27,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.000909,
+      "lr_decay": 0.95,
+      "params": 217603,
+      "seconds": 13.9619,
+      "trial": 30,
+      "val_accuracy": 0.968,
+      "val_accuracy_0.2-0.4": 0.8801,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 22,
+      "best_val_loss": 0.0789,
+      "dropout": 0.1,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.00039,
+      "lr_decay": 0.95,
+      "params": 234243,
+      "seconds": 25.4176,
+      "trial": 5,
+      "val_accuracy": 0.968,
+      "val_accuracy_0.2-0.4": 0.877,
+      "weight_decay": 0.0000889
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.079,
+      "dropout": 0.2,
+      "epochs_run": 28,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.00129,
+      "lr_decay": 0.95,
+      "params": 108931,
+      "seconds": 14.7881,
+      "trial": 18,
+      "val_accuracy": 0.9695,
+      "val_accuracy_0.2-0.4": 0.8801,
+      "weight_decay": 0.0000561
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 22,
+      "best_val_loss": 0.082,
+      "dropout": 0.3,
+      "epochs_run": 28,
+      "hidden": [
+        256,
+        128
+      ],
+      "learning_rate": 0.000671,
+      "lr_decay": 0.9,
+      "params": 234243,
+      "seconds": 25.353,
+      "trial": 14,
+      "val_accuracy": 0.969,
+      "val_accuracy_0.2-0.4": 0.8833,
+      "weight_decay": 0.0000278
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 23,
+      "best_val_loss": 0.0827,
+      "dropout": 0.2,
+      "epochs_run": 29,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.0023,
+      "lr_decay": 1.0,
+      "params": 100867,
+      "seconds": 11.169,
+      "trial": 8,
+      "val_accuracy": 0.9655,
+      "val_accuracy_0.2-0.4": 0.8612,
+      "weight_decay": 0.000192
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 32,
+      "best_val_loss": 0.0827,
+      "dropout": 0.3,
+      "epochs_run": 38,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.0018,
+      "lr_decay": 0.95,
+      "params": 108931,
+      "seconds": 17.8656,
+      "trial": 24,
+      "val_accuracy": 0.9685,
+      "val_accuracy_0.2-0.4": 0.877,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 37,
+      "best_val_loss": 0.0834,
+      "dropout": 0.1,
+      "epochs_run": 40,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00104,
+      "lr_decay": 0.9,
+      "params": 100867,
+      "seconds": 17.4377,
+      "trial": 3,
+      "val_accuracy": 0.967,
+      "val_accuracy_0.2-0.4": 0.877,
+      "weight_decay": 0.0000329
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 37,
+      "best_val_loss": 0.0844,
+      "dropout": 0.3,
+      "epochs_run": 40,
+      "hidden": [
+        128
+      ],
+      "learning_rate": 0.00103,
+      "lr_decay": 1.0,
+      "params": 100867,
+      "seconds": 15.4549,
+      "trial": 9,
+      "val_accuracy": 0.9645,
+      "val_accuracy_0.2-0.4": 0.8612,
+      "weight_decay": 0.000628
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 24,
+      "best_val_loss": 0.0854,
+      "dropout": 0.2,
+      "epochs_run": 30,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.0011,
+      "lr_decay": 0.9,
+      "params": 108931,
+      "seconds": 14.8456,
+      "trial": 16,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.8738,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 128,
+      "best_epoch": 40,
+      "best_val_loss": 0.0881,
+      "dropout": 0.1,
+      "epochs_run": 40,
+      "hidden": [
+        128,
+        64
+      ],
+      "learning_rate": 0.000454,
+      "lr_decay": 0.95,
+      "params": 108931,
+      "seconds": 19.5121,
+      "trial": 6,
+      "val_accuracy": 0.9675,
+      "val_accuracy_0.2-0.4": 0.877,
+      "weight_decay": 0.000569
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 9,
+      "best_val_loss": 0.0886,
+      "dropout": 0.0,
+      "epochs_run": 15,
+      "hidden": [
+        256,
+        64
+      ],
+      "learning_rate": 0.00181,
+      "lr_decay": 1.0,
+      "params": 217603,
+      "seconds": 10.9764,
+      "trial": 25,
+      "val_accuracy": 0.9615,
+      "val_accuracy_0.2-0.4": 0.8612,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 32,
+      "best_epoch": 22,
+      "best_val_loss": 0.0902,
+      "dropout": 0.0,
+      "epochs_run": 28,
+      "hidden": [
+        64,
+        32
+      ],
+      "learning_rate": 0.000334,
+      "lr_decay": 1.0,
+      "params": 52419,
+      "seconds": 10.6256,
+      "trial": 22,
+      "val_accuracy": 0.963,
+      "val_accuracy_0.2-0.4": 0.8517,
+      "weight_decay": 0.0
+    },
+    {
+      "batch_size": 64,
+      "best_epoch": 37,
+      "best_val_loss": 0.0966,
+      "dropout": 0.3,
+      "epochs_run": 40,
+      "hidden": [
+        64,
+        32
+      ],
+      "learning_rate": 0.000847,
+      "lr_decay": 0.95,
+      "params": 52419,
+      "seconds": 11.3609,
+      "trial": 29,
+      "val_accuracy": 0.9625,
+      "val_accuracy_0.2-0.4": 0.8549,
+      "weight_decay": 0.000436
+    }
+  ],
+  "reference": "Bergstra & Bengio (2012), Random Search for Hyper-Parameter Optimization, JMLR 13",
+  "scored_on": "validation",
+  "search_space": {
+    "batch_size": {
+      "distribution": "choice",
+      "values": [
+        32,
+        64,
+        128
+      ]
+    },
+    "dropout": {
+      "distribution": "choice",
+      "values": [
+        0.0,
+        0.1,
+        0.2,
+        0.3
+      ]
+    },
+    "hidden": {
+      "distribution": "choice",
+      "values": [
+        [
+          64,
+          32
+        ],
+        [
+          128,
+          64
+        ],
+        [
+          256,
+          128
+        ],
+        [
+          128
+        ],
+        [
+          256,
+          64
+        ]
+      ]
+    },
+    "learning_rate": {
+      "distribution": "log_uniform",
+      "high": 0.003,
+      "low": 0.0003
+    },
+    "lr_decay": {
+      "distribution": "choice",
+      "values": [
+        0.9,
+        0.95,
+        1.0
+      ]
+    },
+    "weight_decay": {
+      "distribution": "log_uniform_or_zero",
+      "high": 0.001,
+      "low": 0.00001,
+      "zero_prob": 0.2
+    }
+  },
+  "seed": 42,
+  "selection_metric": "best_val_loss",
+  "selection_note": "menor perda de validação (mais suave que a acurácia em 2.000 amostras, e é o mesmo critério do early stopping)",
+  "threads": 12,
+  "total_seconds": 53.645,
+  "trials": 30
+}

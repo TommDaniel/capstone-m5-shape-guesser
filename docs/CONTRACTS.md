@@ -50,6 +50,10 @@ CLI (binário `shape-ml`, reprodutível por seed):
 cargo run -p shape-ml --release -- generate --seed 42 --out data/
 cargo run -p shape-ml --release -- train    --data data/ --seed 42 --out models/
 cargo run -p shape-ml --release -- evaluate --model models/model.json --data data/test.json
+# experimentos (paralelos nas threads da CPU; cada treino continua determinístico)
+cargo run -p shape-ml --release -- tune     --data data/ --trials 30 --seed 42 --out models/tuning/
+cargo run -p shape-ml --release -- seeds    --data data/ --seeds 1,2,3,4,5 --out models/seeds/
+cargo run -p shape-ml --release -- ablate   --data data/ --seeds 42,1,2,3,4 --out models/ablation/multiseed/
 ```
 
 ## HTTP API (Laravel for Rust)
@@ -85,15 +89,20 @@ Metadados do modelo para a UI e documentação (lidos de `models/metrics.json`):
 ```json
 {
   "classes": ["circle", "square", "triangle"],
-  "architecture": "MLP 784-128-64-3 (ReLU, softmax)",
-  "parameters": 108931,
-  "test_accuracy": 0.97,
-  "by_completion": { "0.2-0.4": 0.8, "0.4-0.6": 0.9, "0.6-0.8": 0.95, "0.8-1.0": 0.98 },
-  "trained_at": "2026-12-15T00:00:00Z",
+  "architecture": "MLP 784-256-64-3 (ReLU, softmax)",
+  "parameters": 217603,
+  "test_accuracy": 0.963,
+  "val_accuracy": 0.9675,
+  "complete_accuracy": 1.0,
+  "by_completion": { "0.2-0.4": 0.8711, "0.4-0.6": 0.9516, "0.6-0.8": 0.9703, "0.8-1.0": 1.0 },
+  "early_guess": { "mean_completion": 0.2224, "median_completion": 0.2, "...": "..." },
+  "config": { "hidden": [256, 64], "learning_rate": 0.00196, "batch_size": 32, "dropout": 0.2, "...": "..." },
+  "tuning": { "best_trial": 17, "selection_metric": "best_val_loss", "...": "..." },
+  "trained_at": "2026-12-15T20:27:31Z",
   "seed": 42
 }
 ```
-(`metrics.json` é produzido pelo treino com as métricas **no nível raiz**; o endpoint repassa o arquivo mesclado com `classes`.
+(Trecho do `models/metrics.json` real; `"..."` indica campos omitidos aqui. `metrics.json` é produzido pelo treino com as métricas **no nível raiz**; o endpoint repassa o arquivo mesclado com `classes`.
 503 `{"error":"metrics_unavailable"}` se não existir.)
 
 ### `GET /` — página Inertia `ShapeGuesser`

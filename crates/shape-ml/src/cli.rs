@@ -4,6 +4,9 @@
 //! shape-ml generate --seed 42 --out data/
 //! shape-ml train    --data data/ --seed 42 --out models/
 //! shape-ml evaluate --model models/model.json --data data/test.json
+//! shape-ml tune     --data data/ --trials 30 --seed 42 --out models/tuning/
+//! shape-ml seeds    --data data/ --seeds 1,2,3,4,5 --out models/seeds/
+//! shape-ml ablate   --data data/ --seed 42 --out models/ablation/
 //! ```
 
 use std::io::Write;
@@ -16,6 +19,11 @@ use crate::data::augment::AugmentConfig;
 use crate::data::dataset::{GenerateConfig, generate_all, load_split, split_path, to_matrix};
 use crate::data::geometry::generator::Sample;
 use crate::model::Model;
+use crate::training::experiments::{
+    ExperimentData, RunResult, SearchSpace, ablation_configs, ablation_csv, ablation_multiseed_csv,
+    ablation_multiseed_summary, ablation_summary, config_json, default_threads, hidden_str, run_parallel, run_trials,
+    search_svg, seed_configs, seeds_csv, seeds_summary, train_and_test, trial_configs, trials_csv, tuning_summary,
+};
 use crate::training::metrics::{Evaluation, evaluate, round4};
 use crate::training::report::{confusion_matrix_svg, learning_curve_svg};
 use crate::training::trainer::{TrainConfig, evaluate_loss, history_csv, train_samples};
@@ -26,11 +34,20 @@ shape-ml — classificador de formas do zero (círculo / quadrado / triângulo)
 
 USO:
   shape-ml generate [--seed N] [--out DIR] [--train-size N] [--val-size N] [--test-size N]
-  shape-ml train    [--data DIR] [--seed N] [--out DIR] [--epochs N] [--batch-size N]
-                    [--lr F] [--lr-decay F] [--weight-decay F] [--patience N]
-                    [--hidden 128,64] [--train-size N] [--augment on|off]
+  shape-ml train    [--data DIR] [--seed N] [--out DIR] [--tuning FILE] [TREINO...]
   shape-ml evaluate [--model FILE] [--data FILE] [--out FILE]
+  shape-ml tune     [--data DIR] [--trials N] [--seed N] [--out DIR] [--threads N] [TREINO...]
+  shape-ml seeds    [--data DIR] [--seeds 1,2,3] [--out DIR] [--threads N] [TREINO...]
+  shape-ml ablate   [--data DIR] [--seed N | --seeds 42,1,2] [--out DIR] [--threads N] [TREINO...]
   shape-ml help
+
+TREINO (flags de hiperparâmetros, aceitas por train/tune/seeds/ablate):
+  [--epochs N] [--batch-size N] [--lr F] [--lr-decay F] [--weight-decay F]
+  [--dropout F] [--patience N] [--hidden 128,64] [--augment on|off]
+  [--early-stopping on|off] [--train-size N]
+
+tune: busca aleatória; trial 0 = config manual; pontua só na validação (não lê test.json).
+seeds/ablate: partem da config final (padrão do train) e reportam validação e teste.
 ";
 
 /// Argumentos de `generate`.
@@ -48,6 +65,23 @@ pub struct TrainArgs {
     pub config: TrainConfig,
     /// Limita o nº de amostras de treino usadas (None = todas).
     pub train_size: Option<usize>,
+    /// `summary.json` da busca (padrão: `<out>/tuning/summary.json`, se existir).
+    pub tuning: Option<PathBuf>,
+}
+
+/// Argumentos de `tune`, `seeds` e `ablate`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentArgs {
+    pub data: PathBuf,
+    pub out: PathBuf,
+    /// Config base (tune: a manual; seeds/ablate: a final), já com as flags aplicadas.
+    pub config: TrainConfig,
+    pub train_size: Option<usize>,
+    pub threads: usize,
+    /// Só `tune`: nº de trials sorteados.
+    pub trials: usize,
+    /// Só `seeds`.
+    pub seeds: Vec<u64>,
 }
 
 /// Argumentos de `evaluate`.
@@ -63,7 +97,86 @@ pub enum Command {
     Generate(GenerateArgs),
     Train(TrainArgs),
     Evaluate(EvaluateArgs),
+    Tune(ExperimentArgs),
+    Seeds(ExperimentArgs),
+    Ablate(ExperimentArgs),
     Help,
+}
+
+/// Flags de hiperparâmetros compartilhadas por train/tune/seeds/ablate.
+const TRAIN_FLAGS: [&str; 11] = [
+    "--epochs",
+    "--batch-size",
+    "--lr",
+    "--lr-decay",
+    "--weight-decay",
+    "--dropout",
+    "--patience",
+    "--hidden",
+    "--augment",
+    "--early-stopping",
+    "--train-size",
+];
+
+fn on_off(flag: &str, v: &str) -> Result<bool, String> {
+    match v {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err(format!("{flag} espera on|off, veio {v}")),
+    }
+}
+
+/// Aplica uma flag de [`TRAIN_FLAGS`] à config.
+fn apply_train_flag(cfg: &mut TrainConfig, train_size: &mut Option<usize>, f: &str, v: &str) -> Result<(), String> {
+    match f {
+        "--epochs" => cfg.epochs = positive(f, v)?,
+        "--batch-size" => cfg.batch_size = positive(f, v)?,
+        "--lr" => cfg.learning_rate = num(f, v)?,
+        "--lr-decay" => cfg.lr_decay = num(f, v)?,
+        "--weight-decay" => cfg.weight_decay = num(f, v)?,
+        "--dropout" => {
+            let p: f32 = num(f, v)?;
+            if !(0.0..1.0).contains(&p) {
+                return Err(format!("--dropout deve estar em [0, 1), veio {v}"));
+            }
+            cfg.dropout = p;
+        }
+        "--patience" => cfg.patience = positive(f, v)?,
+        "--hidden" => cfg.hidden = v.split(',').map(|s| positive(f, s.trim())).collect::<Result<_, _>>()?,
+        "--augment" => cfg.augment = on_off(f, v)?.then(AugmentConfig::default),
+        "--early-stopping" => cfg.early_stopping = on_off(f, v)?,
+        _ => *train_size = Some(positive(f, v)?),
+    }
+    Ok(())
+}
+
+fn parse_experiment(rest: &[String], extra: &[&str], base: TrainConfig, out: &str) -> Result<ExperimentArgs, String> {
+    let mut a = ExperimentArgs {
+        data: PathBuf::from("data"),
+        out: PathBuf::from(out),
+        config: base,
+        train_size: None,
+        threads: default_threads(),
+        trials: 30,
+        seeds: vec![1, 2, 3, 4, 5],
+    };
+    let mut allowed = vec!["--data", "--out", "--threads"];
+    allowed.extend(extra);
+    allowed.extend(TRAIN_FLAGS);
+    for (f, v) in flag_pairs(rest, &allowed)? {
+        match f {
+            "--data" => a.data = PathBuf::from(v),
+            "--out" => a.out = PathBuf::from(v),
+            "--threads" => a.threads = positive(f, v)?,
+            "--trials" => a.trials = positive(f, v)?,
+            "--seed" => a.config.seed = num(f, v)?,
+            "--seeds" => {
+                a.seeds = v.split(',').map(|s| num(f, s.trim())).collect::<Result<_, _>>()?;
+            }
+            _ => apply_train_flag(&mut a.config, &mut a.train_size, f, v)?,
+        }
+    }
+    Ok(a)
 }
 
 /// Lê pares `--flag valor` e devolve erro para flags desconhecidas/sem valor.
@@ -121,46 +234,40 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
                 out: PathBuf::from("models"),
                 config: TrainConfig::default(),
                 train_size: None,
+                tuning: None,
             };
-            let allowed = [
-                "--data",
-                "--seed",
-                "--out",
-                "--epochs",
-                "--batch-size",
-                "--lr",
-                "--lr-decay",
-                "--weight-decay",
-                "--patience",
-                "--hidden",
-                "--train-size",
-                "--augment",
-            ];
+            let mut allowed = vec!["--data", "--seed", "--out", "--tuning"];
+            allowed.extend(TRAIN_FLAGS);
             for (f, v) in flag_pairs(rest, &allowed)? {
                 match f {
                     "--data" => a.data = PathBuf::from(v),
                     "--seed" => a.config.seed = num(f, v)?,
                     "--out" => a.out = PathBuf::from(v),
-                    "--epochs" => a.config.epochs = positive(f, v)?,
-                    "--batch-size" => a.config.batch_size = positive(f, v)?,
-                    "--lr" => a.config.learning_rate = num(f, v)?,
-                    "--lr-decay" => a.config.lr_decay = num(f, v)?,
-                    "--weight-decay" => a.config.weight_decay = num(f, v)?,
-                    "--patience" => a.config.patience = positive(f, v)?,
-                    "--hidden" => {
-                        a.config.hidden = v.split(',').map(|s| positive(f, s.trim())).collect::<Result<_, _>>()?
-                    }
-                    "--augment" => {
-                        a.config.augment = match v {
-                            "on" => Some(AugmentConfig::default()),
-                            "off" => None,
-                            _ => return Err(format!("--augment espera on|off, veio {v}")),
-                        }
-                    }
-                    _ => a.train_size = Some(positive(f, v)?),
+                    "--tuning" => a.tuning = Some(PathBuf::from(v)),
+                    _ => apply_train_flag(&mut a.config, &mut a.train_size, f, v)?,
                 }
             }
             Ok(Command::Train(a))
+        }
+        "tune" => Ok(Command::Tune(parse_experiment(
+            rest,
+            &["--trials", "--seed"],
+            TrainConfig::hand_picked(),
+            "models/tuning",
+        )?)),
+        "seeds" => Ok(Command::Seeds(parse_experiment(
+            rest,
+            &["--seeds"],
+            TrainConfig::default(),
+            "models/seeds",
+        )?)),
+        "ablate" => {
+            let mut a = parse_experiment(rest, &["--seed", "--seeds"], TrainConfig::default(), "models/ablation")?;
+            // Sem --seeds: uma única seed (a de --seed, padrão 42).
+            if !rest.iter().any(|f| f == "--seeds") {
+                a.seeds = vec![a.config.seed];
+            }
+            Ok(Command::Ablate(a))
         }
         "evaluate" => {
             let mut a = EvaluateArgs {
@@ -188,6 +295,9 @@ pub fn run(cmd: &Command, out: &mut dyn Write) -> Result<(), String> {
         Command::Generate(a) => run_generate(a, out),
         Command::Train(a) => run_train(a, out).map(|_| ()),
         Command::Evaluate(a) => run_evaluate(a, out),
+        Command::Tune(a) => run_tune(a, out).map(|_| ()),
+        Command::Seeds(a) => run_seeds(a, out).map(|_| ()),
+        Command::Ablate(a) => run_ablate(a, out).map(|_| ()),
     }
 }
 
@@ -269,7 +379,7 @@ pub fn run_train(a: &TrainArgs, out: &mut dyn Write) -> Result<Value, String> {
     w(
         out,
         &format!(
-            "\n[INFO] Iniciando treinamento...\n[INFO] Arquitetura: {}\n[INFO] Parâmetros: {}\n[INFO] Épocas (máx.): {}\n[INFO] Batch size: {}\n[INFO] Learning rate: {} (decaimento {}/época), weight decay {}\n[INFO] Aumento de dados: {}\n[INFO] Amostras: treino {} / validação {} / teste {}\n\n",
+            "\n[INFO] Iniciando treinamento...\n[INFO] Arquitetura: {}\n[INFO] Parâmetros: {}\n[INFO] Épocas (máx.): {}\n[INFO] Batch size: {}\n[INFO] Learning rate: {} (decaimento {}/época), weight decay {}, dropout {}\n[INFO] Aumento de dados: {}\n[INFO] Amostras: treino {} / validação {} / teste {}\n\n",
             arch.architecture(),
             arch.parameter_count(),
             cfg.epochs,
@@ -277,6 +387,7 @@ pub fn run_train(a: &TrainArgs, out: &mut dyn Write) -> Result<Value, String> {
             cfg.learning_rate,
             cfg.lr_decay,
             cfg.weight_decay,
+            cfg.dropout,
             if cfg.augment.is_some() { "ligado" } else { "desligado" },
             xt.rows,
             xv.rows,
@@ -341,29 +452,40 @@ pub fn run_train(a: &TrainArgs, out: &mut dyn Write) -> Result<Value, String> {
     m.insert("best_epoch".into(), json!(result.best_epoch));
     m.insert("stopped_early".into(), json!(result.stopped_early));
     m.insert("training_seconds".into(), json!(round4(seconds)));
-    m.insert(
-        "hyperparameters".into(),
-        json!({
-            "optimizer": "adam",
-            "learning_rate": f32_json(cfg.learning_rate),
-            "lr_decay_per_epoch": f32_json(cfg.lr_decay),
-            "weight_decay": f32_json(cfg.weight_decay),
-            "batch_size": cfg.batch_size,
-            "max_epochs": cfg.epochs,
-            "patience": cfg.patience,
-            "hidden": cfg.hidden,
-            "init": "he_normal",
-            "augmentation": cfg.augment.map(|a| json!({
-                "prob": f32_json(a.prob),
-                "rotate_deg": f32_json(a.rotate_deg),
-                "scale_jitter": f32_json(a.scale_jitter),
-                "shear": f32_json(a.shear),
-                "truncate_prob": f32_json(a.truncate_prob),
-                "min_completion": f32_json(a.min_completion),
-            })),
-            "loss": "softmax_cross_entropy",
-        }),
-    );
+    let mut hyper = config_json(cfg);
+    if let Value::Object(h) = &mut hyper {
+        h.remove("seed");
+        h.insert("loss".into(), json!("softmax_cross_entropy"));
+    }
+    m.insert("hyperparameters".into(), hyper);
+    m.insert("config".into(), config_json(cfg));
+    let tuning_path = a
+        .tuning
+        .clone()
+        .unwrap_or_else(|| a.out.join("tuning").join("summary.json"));
+    if let Some(t) = std::fs::read_to_string(&tuning_path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+    {
+        let best_cfg = t["best"]["config"].clone();
+        let mine = config_json(cfg);
+        let same = best_cfg.as_object().is_some_and(|b| {
+            b.iter()
+                .filter(|(k, _)| k.as_str() != "seed")
+                .all(|(k, v)| mine.get(k) == Some(v))
+        });
+        m.insert(
+            "tuning".into(),
+            json!({
+                "summary": tuning_path.display().to_string(),
+                "best_trial": t["best"]["trial"],
+                "best_is_baseline": t["best"]["is_baseline"],
+                "selection_metric": t["selection_metric"],
+                "trials": t["trials"],
+                "config_matches_best": same,
+            }),
+        );
+    }
     m.insert(
         "dataset".into(),
         json!({
@@ -411,11 +533,6 @@ pub fn run_train(a: &TrainArgs, out: &mut dyn Write) -> Result<Value, String> {
     )?;
     w(out, &format!("[INFO] Artefatos salvos em {}\n", a.out.display()))?;
     Ok(metrics)
-}
-
-/// f32 → JSON pela representação decimal mais curta (`0.001`, não `0.0010000000474974513`).
-fn f32_json(v: f32) -> Value {
-    json!(v.to_string().parse::<f64>().unwrap_or(0.0))
 }
 
 fn rounded_map(m: &std::collections::BTreeMap<String, f32>) -> Value {
@@ -473,6 +590,209 @@ pub fn eval_summary(e: &Evaluation) -> String {
     s
 }
 
+/// Carrega treino (opcionalmente truncado), validação e — se `with_test` — teste.
+fn load_experiment_splits(a: &ExperimentArgs, with_test: bool) -> Result<[Vec<Sample>; 3], String> {
+    let mut train = load_samples(&a.data, "train")?;
+    if let Some(n) = a.train_size {
+        train.truncate(n);
+    }
+    let val = load_samples(&a.data, "val")?;
+    let test = if with_test {
+        load_samples(&a.data, "test")?
+    } else {
+        Vec::new()
+    };
+    if train.is_empty() || val.is_empty() {
+        return Err("treino e validação não podem ser vazios".into());
+    }
+    Ok([train, val, test])
+}
+
+fn write_json(path: &Path, v: &Value) -> Result<(), String> {
+    write_file(
+        path,
+        &(serde_json::to_string_pretty(v).map_err(|e| e.to_string())? + "\n"),
+    )
+}
+
+fn create_dir(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// `tune`: busca aleatória. **Não lê `test.json`** — a escolha usa só a validação.
+pub fn run_tune(a: &ExperimentArgs, out: &mut dyn Write) -> Result<Value, String> {
+    let [train, val, _] = load_experiment_splits(a, false)?;
+    let space = SearchSpace::default();
+    let configs = trial_configs(&space, &a.config, a.trials, a.config.seed);
+    w(
+        out,
+        &format!(
+            "[INFO] Busca aleatória: {} trials + trial 0 (config manual), seed {}, {} threads, até {} épocas (paciência {})\n[INFO] Pontuação: perda de validação ({} amostras). O teste não é carregado.\n",
+            a.trials,
+            a.config.seed,
+            a.threads,
+            a.config.epochs,
+            a.config.patience,
+            val.len()
+        ),
+    )?;
+    let data = ExperimentData::new(&train, &val, &[]);
+    let started = Instant::now();
+    let trials = run_trials(&data, &configs, a.threads, &|t| {
+        eprintln!(
+            "[INFO] trial {:>2}: val_loss {:.4} val_acc {:.2}% (0.2-0.4: {:.2}%) — {} lr {} wd {} dropout {} batch {} decay {} — {} épocas, {:.1}s",
+            t.trial,
+            t.best_val_loss,
+            t.val.accuracy * 100.0,
+            t.val.hard_bucket() * 100.0,
+            hidden_str(&t.config.hidden),
+            t.config.learning_rate,
+            t.config.weight_decay,
+            t.config.dropout,
+            t.config.batch_size,
+            t.config.lr_decay,
+            t.epochs_run,
+            t.seconds
+        );
+    });
+    let total = started.elapsed().as_secs_f32();
+    let summary = tuning_summary(&trials, &space, a.config.seed, a.threads, total);
+    create_dir(&a.out)?;
+    write_file(&a.out.join("trials.csv"), &trials_csv(&trials))?;
+    write_json(&a.out.join("summary.json"), &summary)?;
+    write_file(&a.out.join("search.svg"), &search_svg(&trials))?;
+    w(
+        out,
+        &format!(
+            "[INFO] Busca concluída em {total:.1}s. Melhor: trial {} (val_loss {}, val_acc {}). Manual (trial 0): val_loss {}, val_acc {}\n[INFO] Reproduzir: {}\n[INFO] Artefatos salvos em {}\n",
+            summary["best"]["trial"],
+            summary["best"]["metrics"]["best_val_loss"],
+            summary["best"]["metrics"]["val_accuracy"],
+            summary["baseline"]["best_val_loss"],
+            summary["baseline"]["val_accuracy"],
+            summary["best"]["train_command"].as_str().unwrap_or_default(),
+            a.out.display()
+        ),
+    )?;
+    Ok(summary)
+}
+
+/// `seeds`: a config final com várias seeds de treino → média ± desvio no teste.
+pub fn run_seeds(a: &ExperimentArgs, out: &mut dyn Write) -> Result<Value, String> {
+    if a.seeds.is_empty() {
+        return Err("--seeds vazio".into());
+    }
+    let [train, val, test] = load_experiment_splits(a, true)?;
+    let configs = seed_configs(&a.config, &a.seeds);
+    w(
+        out,
+        &format!(
+            "[INFO] Robustez: {} seeds {:?}, {} threads\n",
+            configs.len(),
+            a.seeds,
+            a.threads
+        ),
+    )?;
+    let data = ExperimentData::new(&train, &val, &test);
+    let started = Instant::now();
+    let runs = run_parallel(configs.len(), a.threads, |i| {
+        let r = train_and_test(&data, &format!("seed {}", configs[i].seed), "", &configs[i]);
+        eprintln!(
+            "[INFO] seed {}: test_acc {:.2}% val_acc {:.2}% ({} épocas, {:.1}s)",
+            r.config.seed,
+            r.test_accuracy * 100.0,
+            r.val.accuracy * 100.0,
+            r.epochs_run,
+            r.seconds
+        );
+        r
+    });
+    let summary = seeds_summary(&runs, &a.config, started.elapsed().as_secs_f32());
+    create_dir(&a.out)?;
+    write_file(&a.out.join("seeds.csv"), &seeds_csv(&runs))?;
+    write_json(&a.out.join("summary.json"), &summary)?;
+    w(
+        out,
+        &format!(
+            "[INFO] Teste: {} ± {} | 0.2-0.4: {} ± {} | palpite precoce: {} ± {}\n[INFO] Artefatos salvos em {}\n",
+            summary["test_accuracy"]["mean"],
+            summary["test_accuracy"]["std"],
+            summary["by_completion"]["0.2-0.4"]["mean"],
+            summary["by_completion"]["0.2-0.4"]["std"],
+            summary["early_guess_mean_completion"]["mean"],
+            summary["early_guess_mean_completion"]["std"],
+            a.out.display()
+        ),
+    )?;
+    Ok(summary)
+}
+
+/// `ablate`: tira uma técnica de cada vez da config final. Com várias `--seeds`, cada
+/// variante roda com cada seed e o `results.csv` traz média ± desvio.
+pub fn run_ablate(a: &ExperimentArgs, out: &mut dyn Write) -> Result<Value, String> {
+    if a.seeds.is_empty() {
+        return Err("--seeds vazio".into());
+    }
+    let [train, val, test] = load_experiment_splits(a, true)?;
+    let variants = ablation_configs(&a.config);
+    let jobs: Vec<(usize, TrainConfig)> = variants
+        .iter()
+        .enumerate()
+        .flat_map(|(v, (_, _, cfg))| seed_configs(cfg, &a.seeds).into_iter().map(move |c| (v, c)))
+        .collect();
+    w(
+        out,
+        &format!(
+            "[INFO] Ablação: {} variantes × seeds {:?} = {} treinos, {} threads\n",
+            variants.len(),
+            a.seeds,
+            jobs.len(),
+            a.threads
+        ),
+    )?;
+    let data = ExperimentData::new(&train, &val, &test);
+    let started = Instant::now();
+    let runs = run_parallel(jobs.len(), a.threads, |i| {
+        let (v, cfg) = &jobs[i];
+        let (name, desc, _) = &variants[*v];
+        let r = train_and_test(&data, name, desc, cfg);
+        eprintln!(
+            "[INFO] {name} (seed {}): val_acc {:.2}% test_acc {:.2}% ({} épocas, {:.1}s)",
+            cfg.seed,
+            r.val.accuracy * 100.0,
+            r.test_accuracy * 100.0,
+            r.epochs_run,
+            r.seconds
+        );
+        r
+    });
+    let total = started.elapsed().as_secs_f32();
+    create_dir(&a.out)?;
+    let (csv, summary) = if a.seeds.len() == 1 {
+        (ablation_csv(&runs), ablation_summary(&runs, total))
+    } else {
+        let groups: Vec<Vec<RunResult>> = (0..variants.len())
+            .map(|v| {
+                runs.iter()
+                    .zip(&jobs)
+                    .filter(|(_, j)| j.0 == v)
+                    .map(|(r, _)| r.clone())
+                    .collect()
+            })
+            .collect();
+        write_file(&a.out.join("runs.csv"), &ablation_csv(&runs))?;
+        (
+            ablation_multiseed_csv(&groups),
+            ablation_multiseed_summary(&groups, &a.seeds, total),
+        )
+    };
+    write_file(&a.out.join("results.csv"), &csv)?;
+    write_json(&a.out.join("summary.json"), &summary)?;
+    w(out, &csv)?;
+    w(out, &format!("[INFO] Artefatos salvos em {}\n", a.out.display()))?;
+    Ok(summary)
+}
+
 fn run_evaluate(a: &EvaluateArgs, out: &mut dyn Write) -> Result<(), String> {
     let model = Model::load(&a.model).map_err(|e| format!("{}: {e}", a.model.display()))?;
     let samples = load_split(&a.data)?.samples;
@@ -503,6 +823,7 @@ fn run_evaluate(a: &EvaluateArgs, out: &mut dyn Write) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::training::experiments::f32_json;
 
     fn args(s: &str) -> Vec<String> {
         s.split_whitespace().map(String::from).collect()
@@ -557,6 +878,69 @@ mod tests {
     }
 
     #[test]
+    fn parse_new_training_flags_and_experiments() {
+        match parse_args(&args("train --dropout 0.3 --early-stopping off --tuning t.json")).unwrap() {
+            Command::Train(t) => {
+                assert_eq!(t.config.dropout, 0.3);
+                assert!(!t.config.early_stopping);
+                assert_eq!(t.tuning, Some(PathBuf::from("t.json")));
+                assert_eq!(t.config.hidden, vec![256, 64]);
+            }
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args(
+            "tune --data d --trials 7 --seed 3 --out o --threads 2 --epochs 9 --augment off",
+        ))
+        .unwrap()
+        {
+            Command::Tune(t) => {
+                assert_eq!((t.trials, t.config.seed, t.threads, t.config.epochs), (7, 3, 2, 9));
+                assert_eq!(t.out, PathBuf::from("o"));
+                assert_eq!(t.config.augment, None);
+                // Base da busca = config manual.
+                assert_eq!(t.config.hidden, vec![128, 64]);
+            }
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args("tune")).unwrap() {
+            Command::Tune(t) => {
+                assert_eq!((t.trials, t.out.clone()), (30, PathBuf::from("models/tuning")));
+                assert!(t.threads >= 1);
+            }
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args("seeds --seeds 4,5 --hidden 8 --train-size 20")).unwrap() {
+            Command::Seeds(t) => {
+                assert_eq!(t.seeds, vec![4, 5]);
+                assert_eq!(
+                    t.config,
+                    TrainConfig {
+                        hidden: vec![8],
+                        ..TrainConfig::default()
+                    }
+                );
+                assert_eq!(t.train_size, Some(20));
+            }
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args("seeds")).unwrap() {
+            Command::Seeds(t) => assert_eq!(t.seeds, vec![1, 2, 3, 4, 5]),
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args("ablate --seed 7")).unwrap() {
+            Command::Ablate(t) => {
+                assert_eq!(t.seeds, vec![7]);
+                assert_eq!(t.out, PathBuf::from("models/ablation"));
+            }
+            c => panic!("{c:?}"),
+        }
+        match parse_args(&args("ablate --seeds 1,2")).unwrap() {
+            Command::Ablate(t) => assert_eq!(t.seeds, vec![1, 2]),
+            c => panic!("{c:?}"),
+        }
+    }
+
+    #[test]
     fn rounding_for_json() {
         assert_eq!(serde_json::json!(round4(0.857_1)).to_string(), "0.8571");
         assert_eq!(f32_json(0.001).to_string(), "0.001");
@@ -573,6 +957,15 @@ mod tests {
             "train --hidden 32,x",
             "train --augment maybe",
             "evaluate --model",
+            "train --dropout 1",
+            "train --dropout -0.1",
+            "train --early-stopping maybe",
+            "tune --seeds 1",
+            "tune --trials 0",
+            "seeds --seeds 1,x",
+            "seeds --seed 1",
+            "ablate --trials 3",
+            "ablate --threads 0",
         ] {
             assert!(parse_args(&args(bad)).is_err(), "{bad}");
         }

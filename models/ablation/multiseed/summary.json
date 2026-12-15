@@ -1,0 +1,423 @@
+{
+  "final_config": {
+    "augmentation": {
+      "min_completion": 0.2,
+      "prob": 0.8,
+      "rotate_deg": 10.0,
+      "scale_jitter": 0.12,
+      "shear": 0.12,
+      "truncate_prob": 0.35
+    },
+    "batch_size": 32,
+    "dropout": 0.2,
+    "early_stopping": true,
+    "hidden": [
+      256,
+      64
+    ],
+    "init": "he_normal",
+    "learning_rate": 0.00196,
+    "lr_decay_per_epoch": 0.95,
+    "max_epochs": 40,
+    "momentum": null,
+    "optimizer": "adam",
+    "patience": 6,
+    "seed": 0,
+    "weight_decay": 0.000818
+  },
+  "note": "cada variante remove UMA técnica da config final; cada uma treinada com todas as seeds (mesmos dados). Média ± desvio-padrão amostral. O teste é só reportado.",
+  "seeds": [
+    42,
+    1,
+    2,
+    3,
+    4
+  ],
+  "total_seconds": 95.0297,
+  "variants": [
+    {
+      "delta_test_accuracy": 0.0,
+      "delta_val_accuracy": 0.0,
+      "description": "config final completa",
+      "early_guess_mean_completion": {
+        "max": 0.2224,
+        "mean": 0.2148,
+        "min": 0.2092,
+        "std": 0.005
+      },
+      "epochs_run": {
+        "max": 40.0,
+        "mean": 30.4,
+        "min": 23.0,
+        "std": 6.7305
+      },
+      "test_0.2-0.4": {
+        "max": 0.8739,
+        "mean": 0.8683,
+        "min": 0.8571,
+        "std": 0.0066
+      },
+      "test_accuracy": {
+        "max": 0.9655,
+        "mean": 0.9635,
+        "min": 0.962,
+        "std": 0.0013
+      },
+      "val_0.2-0.4": {
+        "max": 0.8833,
+        "mean": 0.87,
+        "min": 0.8549,
+        "std": 0.0108
+      },
+      "val_accuracy": {
+        "max": 0.9705,
+        "mean": 0.9684,
+        "min": 0.967,
+        "std": 0.0014
+      },
+      "val_loss": {
+        "max": 0.0742,
+        "mean": 0.0724,
+        "min": 0.0693,
+        "std": 0.0019
+      },
+      "variant": "final"
+    },
+    {
+      "delta_test_accuracy": -0.0134,
+      "delta_val_accuracy": -0.0141,
+      "description": "sem aumento de dados",
+      "early_guess_mean_completion": {
+        "max": 0.2684,
+        "mean": 0.262,
+        "min": 0.256,
+        "std": 0.0044
+      },
+      "epochs_run": {
+        "max": 16.0,
+        "mean": 13.0,
+        "min": 10.0,
+        "std": 2.2361
+      },
+      "test_0.2-0.4": {
+        "max": 0.8459,
+        "mean": 0.8196,
+        "min": 0.7899,
+        "std": 0.0207
+      },
+      "test_accuracy": {
+        "max": 0.956,
+        "mean": 0.9501,
+        "min": 0.946,
+        "std": 0.0037
+      },
+      "val_0.2-0.4": {
+        "max": 0.858,
+        "mean": 0.8221,
+        "min": 0.7886,
+        "std": 0.0287
+      },
+      "val_accuracy": {
+        "max": 0.9585,
+        "mean": 0.9543,
+        "min": 0.9485,
+        "std": 0.0045
+      },
+      "val_loss": {
+        "max": 0.1214,
+        "mean": 0.115,
+        "min": 0.1091,
+        "std": 0.0059
+      },
+      "variant": "no_augmentation"
+    },
+    {
+      "delta_test_accuracy": 0.0025,
+      "delta_val_accuracy": -0.001,
+      "description": "sem dropout",
+      "early_guess_mean_completion": {
+        "max": 0.2185,
+        "mean": 0.2113,
+        "min": 0.2046,
+        "std": 0.0052
+      },
+      "epochs_run": {
+        "max": 35.0,
+        "mean": 29.6,
+        "min": 20.0,
+        "std": 6.1887
+      },
+      "test_0.2-0.4": {
+        "max": 0.8768,
+        "mean": 0.8711,
+        "min": 0.8627,
+        "std": 0.0056
+      },
+      "test_accuracy": {
+        "max": 0.968,
+        "mean": 0.966,
+        "min": 0.9615,
+        "std": 0.0026
+      },
+      "val_0.2-0.4": {
+        "max": 0.8801,
+        "mean": 0.8713,
+        "min": 0.8644,
+        "std": 0.0068
+      },
+      "val_accuracy": {
+        "max": 0.9695,
+        "mean": 0.9674,
+        "min": 0.965,
+        "std": 0.0016
+      },
+      "val_loss": {
+        "max": 0.0783,
+        "mean": 0.0733,
+        "min": 0.0698,
+        "std": 0.0032
+      },
+      "variant": "no_dropout"
+    },
+    {
+      "delta_test_accuracy": 0.0008,
+      "delta_val_accuracy": -0.0003,
+      "description": "sem weight decay",
+      "early_guess_mean_completion": {
+        "max": 0.2228,
+        "mean": 0.2118,
+        "min": 0.2044,
+        "std": 0.0079
+      },
+      "epochs_run": {
+        "max": 40.0,
+        "mean": 30.8,
+        "min": 18.0,
+        "std": 9.3648
+      },
+      "test_0.2-0.4": {
+        "max": 0.8936,
+        "mean": 0.8683,
+        "min": 0.8403,
+        "std": 0.0201
+      },
+      "test_accuracy": {
+        "max": 0.969,
+        "mean": 0.9643,
+        "min": 0.959,
+        "std": 0.0039
+      },
+      "val_0.2-0.4": {
+        "max": 0.8896,
+        "mean": 0.87,
+        "min": 0.8423,
+        "std": 0.0172
+      },
+      "val_accuracy": {
+        "max": 0.9705,
+        "mean": 0.9681,
+        "min": 0.965,
+        "std": 0.0022
+      },
+      "val_loss": {
+        "max": 0.0818,
+        "mean": 0.0743,
+        "min": 0.069,
+        "std": 0.0056
+      },
+      "variant": "no_weight_decay"
+    },
+    {
+      "delta_test_accuracy": -0.0023,
+      "delta_val_accuracy": -0.0024,
+      "description": "sem decaimento do LR (lr constante)",
+      "early_guess_mean_completion": {
+        "max": 0.2326,
+        "mean": 0.2215,
+        "min": 0.2131,
+        "std": 0.0071
+      },
+      "epochs_run": {
+        "max": 32.0,
+        "mean": 24.6,
+        "min": 18.0,
+        "std": 6.5422
+      },
+      "test_0.2-0.4": {
+        "max": 0.8711,
+        "mean": 0.8549,
+        "min": 0.8403,
+        "std": 0.0121
+      },
+      "test_accuracy": {
+        "max": 0.9645,
+        "mean": 0.9612,
+        "min": 0.959,
+        "std": 0.0023
+      },
+      "val_0.2-0.4": {
+        "max": 0.877,
+        "mean": 0.8631,
+        "min": 0.8517,
+        "std": 0.0096
+      },
+      "val_accuracy": {
+        "max": 0.969,
+        "mean": 0.966,
+        "min": 0.9625,
+        "std": 0.0031
+      },
+      "val_loss": {
+        "max": 0.0865,
+        "mean": 0.0803,
+        "min": 0.0742,
+        "std": 0.0048
+      },
+      "variant": "no_lr_decay"
+    },
+    {
+      "delta_test_accuracy": 0.0028,
+      "delta_val_accuracy": 0.0011,
+      "description": "sem early stopping (todas as épocas, pesos finais)",
+      "early_guess_mean_completion": {
+        "max": 0.212,
+        "mean": 0.207,
+        "min": 0.204,
+        "std": 0.003
+      },
+      "epochs_run": {
+        "max": 40.0,
+        "mean": 40.0,
+        "min": 40.0,
+        "std": 0.0
+      },
+      "test_0.2-0.4": {
+        "max": 0.8852,
+        "mean": 0.8739,
+        "min": 0.8599,
+        "std": 0.0108
+      },
+      "test_accuracy": {
+        "max": 0.9695,
+        "mean": 0.9663,
+        "min": 0.962,
+        "std": 0.0028
+      },
+      "val_0.2-0.4": {
+        "max": 0.8864,
+        "mean": 0.8795,
+        "min": 0.8644,
+        "std": 0.009
+      },
+      "val_accuracy": {
+        "max": 0.9715,
+        "mean": 0.9695,
+        "min": 0.9655,
+        "std": 0.0024
+      },
+      "val_loss": {
+        "max": 0.0727,
+        "mean": 0.0711,
+        "min": 0.0703,
+        "std": 0.001
+      },
+      "variant": "no_early_stopping"
+    },
+    {
+      "delta_test_accuracy": 0.0016,
+      "delta_val_accuracy": 0.0,
+      "description": "SGD com momento 0,9 (lr 0,01) no lugar do Adam",
+      "early_guess_mean_completion": {
+        "max": 0.2212,
+        "mean": 0.2157,
+        "min": 0.2135,
+        "std": 0.0031
+      },
+      "epochs_run": {
+        "max": 40.0,
+        "mean": 37.8,
+        "min": 29.0,
+        "std": 4.9193
+      },
+      "test_0.2-0.4": {
+        "max": 0.8739,
+        "mean": 0.8678,
+        "min": 0.8627,
+        "std": 0.0046
+      },
+      "test_accuracy": {
+        "max": 0.9665,
+        "mean": 0.9651,
+        "min": 0.963,
+        "std": 0.0014
+      },
+      "val_0.2-0.4": {
+        "max": 0.8801,
+        "mean": 0.8732,
+        "min": 0.8675,
+        "std": 0.0052
+      },
+      "val_accuracy": {
+        "max": 0.97,
+        "mean": 0.9684,
+        "min": 0.9665,
+        "std": 0.0014
+      },
+      "val_loss": {
+        "max": 0.0832,
+        "mean": 0.078,
+        "min": 0.0733,
+        "std": 0.0036
+      },
+      "variant": "sgd_momentum"
+    },
+    {
+      "delta_test_accuracy": 0.0013,
+      "delta_val_accuracy": 0.001,
+      "description": "inicialização Xavier no lugar de He",
+      "early_guess_mean_completion": {
+        "max": 0.2098,
+        "mean": 0.2075,
+        "min": 0.206,
+        "std": 0.0017
+      },
+      "epochs_run": {
+        "max": 40.0,
+        "mean": 33.4,
+        "min": 27.0,
+        "std": 5.6833
+      },
+      "test_0.2-0.4": {
+        "max": 0.8739,
+        "mean": 0.8672,
+        "min": 0.8599,
+        "std": 0.0051
+      },
+      "test_accuracy": {
+        "max": 0.9655,
+        "mean": 0.9648,
+        "min": 0.9635,
+        "std": 0.0008
+      },
+      "val_0.2-0.4": {
+        "max": 0.8896,
+        "mean": 0.8757,
+        "min": 0.8675,
+        "std": 0.0082
+      },
+      "val_accuracy": {
+        "max": 0.9725,
+        "mean": 0.9694,
+        "min": 0.968,
+        "std": 0.0018
+      },
+      "val_loss": {
+        "max": 0.0746,
+        "mean": 0.072,
+        "min": 0.0702,
+        "std": 0.0016
+      },
+      "variant": "xavier_init"
+    }
+  ]
+}

@@ -133,3 +133,80 @@ fn generate_and_train_are_deterministic() {
     fs::remove_dir_all(&a).ok();
     fs::remove_dir_all(&b).ok();
 }
+
+/// tune → train (com referência à busca) → seeds → ablate, ponta a ponta e minúsculo.
+#[test]
+fn tune_seeds_and_ablate_cli() {
+    let root = tmp("exp");
+    let data = root.join("data");
+    let models = root.join("models");
+    let (c, out) = run(format!(
+        "generate --seed 5 --out {} --train-size 45 --val-size 15 --test-size 15",
+        data.display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    let tiny = "--epochs 2 --patience 1 --hidden 6 --augment off --threads 3";
+    let (c, out) = run(format!(
+        "tune --data {} --trials 2 --seed 1 --out {} {tiny}",
+        data.display(),
+        models.join("tuning").display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    assert!(out.contains("Melhor: trial"), "{out}");
+    for f in ["trials.csv", "summary.json", "search.svg"] {
+        assert!(models.join("tuning").join(f).exists(), "{f}");
+    }
+    let summary: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(models.join("tuning/summary.json")).unwrap()).unwrap();
+    assert_eq!(summary["trials"], 2);
+    assert_eq!(summary["scored_on"], "validation");
+
+    // train acha <out>/tuning/summary.json e registra a referência.
+    let (c, out) = run(format!(
+        "train --data {} --out {} --epochs 1 --hidden 4 --dropout 0.1",
+        data.display(),
+        models.display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    let metrics: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(models.join("metrics.json")).unwrap()).unwrap();
+    assert_eq!(metrics["tuning"]["config_matches_best"], false);
+    assert_eq!(metrics["config"]["dropout"], 0.1);
+    assert_eq!(metrics["hyperparameters"]["dropout"], 0.1);
+    assert!(metrics["tuning"]["best_trial"].is_number());
+
+    let (c, out) = run(format!(
+        "seeds --data {} --seeds 1,2 --out {} {tiny}",
+        data.display(),
+        models.join("seeds").display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    assert!(models.join("seeds/seeds.csv").exists() && models.join("seeds/summary.json").exists());
+
+    let (c, out) = run(format!(
+        "ablate --data {} --out {} {tiny}",
+        data.display(),
+        models.join("ablation").display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    assert!(out.contains("no_lr_decay"), "{out}");
+    assert!(!models.join("ablation/runs.csv").exists());
+    let (c, out) = run(format!(
+        "ablate --data {} --seeds 1,2 --out {} {tiny} --train-size 30",
+        data.display(),
+        models.join("ablation_ms").display()
+    ));
+    assert_eq!(c, 0, "{out}");
+    assert!(models.join("ablation_ms/runs.csv").exists());
+    let ab: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(models.join("ablation_ms/summary.json")).unwrap()).unwrap();
+    assert_eq!(ab["seeds"], serde_json::json!([1, 2]));
+
+    // Erros: dados ausentes; seeds sem test.json.
+    let (c, _) = run(format!("tune --data {}", root.join("nada").display()));
+    assert_eq!(c, 2);
+    fs::remove_file(data.join("test.json")).unwrap();
+    let (c, _) = run(format!("seeds --data {} {tiny}", data.display()));
+    assert_eq!(c, 2);
+    fs::remove_dir_all(&root).ok();
+}

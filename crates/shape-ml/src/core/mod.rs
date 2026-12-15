@@ -6,10 +6,12 @@
 
 pub mod adam;
 pub mod dense;
+pub mod dropout;
 pub mod init;
 pub mod loss;
 pub mod matrix;
 pub mod relu;
+pub mod sgd;
 pub mod softmax;
 
 #[cfg(test)]

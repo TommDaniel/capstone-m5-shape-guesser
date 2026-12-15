@@ -1,6 +1,6 @@
 //! Camada densa (totalmente conectada): `Y = X·W + b`.
 
-use super::init::he_normal;
+use super::init::Init;
 use super::matrix::Matrix;
 use crate::utils::rng::Rng;
 
@@ -22,7 +22,12 @@ pub struct Dense {
 impl Dense {
     /// Nova camada com inicialização He e bias zero.
     pub fn new(input: usize, output: usize, rng: &mut Rng) -> Self {
-        let weights = he_normal(rng, input, input * output);
+        Dense::with_init(input, output, rng, Init::He)
+    }
+
+    /// Nova camada com o esquema de inicialização escolhido e bias zero.
+    pub fn with_init(input: usize, output: usize, rng: &mut Rng, init: Init) -> Self {
+        let weights = init.weights(rng, input, output);
         Dense::from_params(input, output, weights, vec![0.0; output])
     }
 

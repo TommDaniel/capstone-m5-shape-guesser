@@ -1,0 +1,141 @@
+{
+  "by_completion": {
+    "0.2-0.4": {
+      "max": 0.8739,
+      "mean": 0.8678,
+      "min": 0.8571,
+      "std": 0.0064
+    },
+    "0.4-0.6": {
+      "max": 0.957,
+      "mean": 0.9522,
+      "min": 0.9489,
+      "std": 0.0035
+    },
+    "0.6-0.8": {
+      "max": 0.9822,
+      "mean": 0.9763,
+      "min": 0.9674,
+      "std": 0.0056
+    },
+    "0.8-1.0": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "std": 0.0
+    }
+  },
+  "config": {
+    "augmentation": {
+      "min_completion": 0.2,
+      "prob": 0.8,
+      "rotate_deg": 10.0,
+      "scale_jitter": 0.12,
+      "shear": 0.12,
+      "truncate_prob": 0.35
+    },
+    "batch_size": 32,
+    "dropout": 0.2,
+    "early_stopping": true,
+    "hidden": [
+      256,
+      64
+    ],
+    "init": "he_normal",
+    "learning_rate": 0.00196,
+    "lr_decay_per_epoch": 0.95,
+    "max_epochs": 40,
+    "momentum": null,
+    "optimizer": "adam",
+    "patience": 6,
+    "seed": 0,
+    "weight_decay": 0.000818
+  },
+  "early_guess_mean_completion": {
+    "max": 0.2186,
+    "mean": 0.214,
+    "min": 0.2092,
+    "std": 0.0036
+  },
+  "epochs_run": {
+    "max": 40.0,
+    "mean": 29.8,
+    "min": 23.0,
+    "std": 7.328
+  },
+  "note": "mesmos dados (seed de dados fixa); a seed muda init, embaralhamento, aumento e dropout. std = desvio-padrão amostral (n-1)",
+  "runs": [
+    {
+      "early_guess_mean_completion": 0.2092,
+      "epochs_run": 34,
+      "seed": 1,
+      "test_0.2-0.4": 0.8683,
+      "test_accuracy": 0.9635,
+      "val_accuracy": 0.967
+    },
+    {
+      "early_guess_mean_completion": 0.2144,
+      "epochs_run": 23,
+      "seed": 2,
+      "test_0.2-0.4": 0.8711,
+      "test_accuracy": 0.962,
+      "val_accuracy": 0.9705
+    },
+    {
+      "early_guess_mean_completion": 0.2161,
+      "epochs_run": 29,
+      "seed": 3,
+      "test_0.2-0.4": 0.8739,
+      "test_accuracy": 0.9655,
+      "val_accuracy": 0.968
+    },
+    {
+      "early_guess_mean_completion": 0.2119,
+      "epochs_run": 40,
+      "seed": 4,
+      "test_0.2-0.4": 0.8571,
+      "test_accuracy": 0.9635,
+      "val_accuracy": 0.969
+    },
+    {
+      "early_guess_mean_completion": 0.2186,
+      "epochs_run": 23,
+      "seed": 5,
+      "test_0.2-0.4": 0.8683,
+      "test_accuracy": 0.963,
+      "val_accuracy": 0.9675
+    }
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "test_accuracy": {
+    "max": 0.9655,
+    "mean": 0.9635,
+    "min": 0.962,
+    "std": 0.0013
+  },
+  "test_loss": {
+    "max": 0.0952,
+    "mean": 0.0873,
+    "min": 0.0831,
+    "std": 0.0048
+  },
+  "total_seconds": 20.0251,
+  "val_accuracy": {
+    "max": 0.9705,
+    "mean": 0.9684,
+    "min": 0.967,
+    "std": 0.0014
+  },
+  "val_loss": {
+    "max": 0.0785,
+    "mean": 0.0737,
+    "min": 0.0693,
+    "std": 0.0033
+  }
+}

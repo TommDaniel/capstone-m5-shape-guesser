@@ -1,0 +1,9 @@
+variant,description,seeds,epochs_run_mean,val_loss_mean,val_acc_mean,val_acc_std,val_acc_0.2-0.4_mean,test_acc_mean,test_acc_std,test_acc_0.2-0.4_mean,early_guess_mean,delta_val_acc,delta_test_acc
+final,"config final completa",5,30.4,0.072356,0.968400,0.001387,0.870032,0.963500,0.001275,0.868347,0.2148,+0.000000,+0.000000
+no_augmentation,"sem aumento de dados",5,13.0,0.114964,0.954300,0.004536,0.822082,0.950100,0.003698,0.819608,0.2620,-0.014100,-0.013400
+no_dropout,"sem dropout",5,29.6,0.073334,0.967400,0.001636,0.871293,0.966000,0.002622,0.871148,0.2113,-0.001000,+0.002500
+no_weight_decay,"sem weight decay",5,30.8,0.074314,0.968100,0.002247,0.870032,0.964300,0.003867,0.868347,0.2118,-0.000300,+0.000800
+no_lr_decay,"sem decaimento do LR (lr constante)",5,24.6,0.080268,0.966000,0.003062,0.863091,0.961200,0.002280,0.854902,0.2215,-0.002400,-0.002300
+no_early_stopping,"sem early stopping (todas as épocas, pesos finais)",5,40.0,0.071091,0.969500,0.002372,0.879495,0.966300,0.002820,0.873950,0.2070,+0.001100,+0.002800
+sgd_momentum,"SGD com momento 0,9 (lr 0,01) no lugar do Adam",5,37.8,0.077992,0.968400,0.001432,0.873186,0.965100,0.001387,0.867787,0.2157,+0.000000,+0.001600
+xavier_init,"inicialização Xavier no lugar de He",5,33.4,0.072020,0.969400,0.001782,0.875710,0.964800,0.000758,0.867227,0.2075,+0.001000,+0.001300

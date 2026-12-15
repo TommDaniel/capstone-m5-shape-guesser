@@ -268,30 +268,32 @@
   <a href="#preprocess">04 · Pré-processamento</a>
   <a href="#dataset">05 · Dataset sintético</a>
   <a href="#fundamentos">06 · Fundamentos</a>
-  <a href="#parametros">07 · Os 108.931 parâmetros</a>
+  <a href="#parametros">07 · Os 217.603 parâmetros</a>
   <a href="#treino">08 · Treinamento</a>
-  <a href="#resultados">09 · Resultados</a>
-  <a href="#inferencia">10 · Inferência ao vivo</a>
-  <a href="#backend">11 · Laravel for Rust</a>
-  <a href="#frontend">12 · React</a>
-  <a href="#qualidade">13 · Qualidade</a>
-  <a href="#decisoes">14 · Decisões</a>
-  <a href="#limitacoes">15 · Limitações</a>
-  <a href="#glossario">16 · Glossário</a>
+  <a href="#experimentos">09 · Busca, seeds &amp; ablação</a>
+  <a href="#resultados">10 · Resultados</a>
+  <a href="#inferencia">11 · Inferência ao vivo</a>
+  <a href="#backend">12 · Laravel for Rust</a>
+  <a href="#frontend">13 · React</a>
+  <a href="#qualidade">14 · Qualidade</a>
+  <a href="#decisoes">15 · Decisões</a>
+  <a href="#limitacoes">16 · Limitações</a>
+  <a href="#glossario">17 · Glossário</a>
 </nav>
 
 <div class="wrap">
   <header class="hero reveal in">
     <div class="kicker">Capstone M5 · Machine Learning do zero</div>
     <h1>Desenhe no ar.<br>A rede <span class="tilde">adivinha antes</span>.</h1>
-    <p class="sub">Um livro-texto interativo sobre o <strong>Shape Guesser</strong>: você faz uma <strong>pinça</strong> com os dedos na frente da webcam, desenha numa lousa e um <strong>MLP de 108.931 parâmetros, escrito do zero em Rust</strong>, chuta se é círculo, quadrado ou triângulo enquanto o desenho ainda está pela metade.</p>
+    <p class="sub">Um livro-texto interativo sobre o <strong>Shape Guesser</strong>: você faz uma <strong>pinça</strong> com os dedos na frente da webcam, desenha numa lousa e um <strong>MLP de 217.603 parâmetros, escrito do zero em Rust</strong>, chuta se é círculo, quadrado ou triângulo enquanto o desenho ainda está pela metade.</p>
     <div class="badges">
       <span class="badge hot"><span class="dot"></span>Rust puro · zero frameworks de ML</span>
-      <span class="badge">MLP 784·128·64·3</span>
-      <span class="badge">Adam + early stopping</span>
+      <span class="badge">MLP 784·256·64·3</span>
+      <span class="badge">Adam + aumento de dados</span>
+      <span class="badge">busca aleatória · ablação</span>
       <span class="badge">Laravel for Rust 0.3</span>
       <span class="badge">React + Inertia</span>
-      <span class="badge good"><span class="dot"></span>96,40% no teste</span>
+      <span class="badge good"><span class="dot"></span>96,30% no teste</span>
     </div>
 
     <div class="doodle" aria-hidden="true">
@@ -313,7 +315,7 @@
       <div class="pipe-arr">→</div>
       <div class="pipe-stage"><span class="ic">▦</span><span class="lb">28×28</span><span class="ds">rasterize</span></div>
       <div class="pipe-arr">→</div>
-      <div class="pipe-stage"><span class="ic">Σ</span><span class="lb">MLP</span><span class="ds">108.931 params</span></div>
+      <div class="pipe-stage"><span class="ic">Σ</span><span class="lb">MLP</span><span class="ds">217.603 params</span></div>
       <div class="pipe-arr">→</div>
       <div class="pipe-stage"><span class="ic">%</span><span class="lb">Palpite</span><span class="ds">softmax</span></div>
     </div>
@@ -324,10 +326,10 @@
 
 <div class="wrap">
   <div class="stat-row">
-    <div class="stat"><div class="num" data-count="108931">0</div><div class="lbl">Parâmetros</div></div>
+    <div class="stat"><div class="num" data-count="217603">0</div><div class="lbl">Parâmetros</div></div>
     <div class="stat"><div class="num" data-count="16000">0</div><div class="lbl">Amostras sintéticas</div></div>
-    <div class="stat"><div class="num" data-count="9640" data-div="100" data-suffix="%">0</div><div class="lbl">Acurácia no teste</div></div>
-    <div class="stat"><div class="num" data-count="21" data-suffix="%">0</div><div class="lbl">Traço p/ palpite estável</div></div>
+    <div class="stat"><div class="num" data-count="9630" data-div="100" data-suffix="%">0</div><div class="lbl">Acurácia no teste</div></div>
+    <div class="stat"><div class="num" data-count="22" data-suffix="%">0</div><div class="lbl">Traço p/ palpite estável (22,2%)</div></div>
   </div>
 
   <!-- ============ 01 VISÃO ============ -->
@@ -345,7 +347,7 @@
       </div>
       <div class="card">
         <h4>Como é feito</h4>
-        <p>O núcleo é um <a class="gl" href="#g-mlp">MLP</a> 784→128→64→3, escrito à mão em <strong>Rust</strong>: matriz, camadas, <a class="gl" href="#g-backprop">backprop</a>, <a class="gl" href="#g-adam">Adam</a> e PRNG, sem nenhum framework de ML. Ele é treinado com <strong>16.000 desenhos sintéticos</strong>, a maioria <em>incompletos</em>.</p>
+        <p>O núcleo é um <a class="gl" href="#g-mlp">MLP</a> 784→256→64→3, escrito à mão em <strong>Rust</strong>: matriz, camadas, <a class="gl" href="#g-backprop">backprop</a>, <a class="gl" href="#g-adam">Adam</a> e PRNG, sem nenhum framework de ML. Ele é treinado com <strong>16.000 desenhos sintéticos</strong>, a maioria <em>incompletos</em>.</p>
       </div>
       <div class="card">
         <h4>Entregáveis</h4>
@@ -602,13 +604,13 @@ x̂      = α·x + (1 − α)·x̂_anterior      <span class="cm"># dt ∈ [1/12
           <tr><td>val</td><td class="num">2.000</td><td class="num">593</td><td class="num">0,725</td></tr>
           <tr><td>test</td><td class="num">2.000</td><td class="num">613</td><td class="num">0,714</td></tr>
         </table>
-        <p>Balanceado (<code>classe = i mod 3</code>). Seed base <strong>42</strong>. Cada split recebe uma seed derivada via <a class="gl" href="#g-seed">SplitMix64</a>, e cada amostra usa um PRNG derivado de (seed do split, índice). O manifest guarda os checksums FNV-1a (<code>435051aa…</code>, <code>146b8f75…</code>, <code>d439801f…</code>).</p>
+        <p>Balanceado (<code>classe = i mod 3</code>). Seed base <strong>42</strong>. Cada split recebe uma seed derivada via <a class="gl" href="#g-seed">SplitMix64</a>, e cada amostra usa um PRNG derivado de (seed do split, índice). Checksums FNV-1a no manifest. O manifest atual guarda <code>405196a3…</code> (treino), <code>35c91857…</code> (validação) e <code>daf7d6bb…</code> (teste). <em>Nota honesta:</em> na revisão, o manifest antigo não batia com o gerador (fora gravado antes de uma mudança numa constante); refizemos dados, busca, treino e experimentos, e hoje <code>generate</code> reproduz o manifest byte a byte. Ver <code>RELATORIO.md</code> §4.5.</p>
       </div>
     </div>
 
     <div class="callout amber">
       <span class="t">Aumento de dados on-the-fly</span>
-      A cada época, 80% das amostras de treino recebem uma transformação afim pequena (rotação ±10°, escala ±12%, cisalhamento ±0,12), e 35% delas são <strong>re-truncadas</strong>, sem que a completion caia abaixo de 0,2. Depois são <strong>rasterizadas de novo</strong> pelo mesmo <code>rasterize</code>. No experimento do <code>crates/shape-ml/README.md</code>, o aumento rendeu mais do que triplicar o dataset: <strong>96,40%</strong> com 12k + aumento, contra 95,90% com 36k sem aumento e 94,70% com 12k sem aumento.
+      A cada época, 80% das amostras de treino recebem uma transformação afim pequena (rotação ±10°, escala ±12%, cisalhamento ±0,12), e 35% delas são <strong>re-truncadas</strong>, sem que a completion caia abaixo de 0,2. Depois são <strong>rasterizadas de novo</strong> pelo mesmo <code>rasterize</code>. Num experimento <em>histórico</em> (config antiga 128-64, versão anterior do dataset), o aumento rendeu mais do que triplicar o dataset: <strong>96,40%</strong> com 12k + aumento, contra 95,90% com 36k sem aumento e 94,70% com 12k sem aumento. Na ablação da config final (seção 09), tirar o aumento custa <strong>−1,3 p.p.</strong> no teste e atrasa o palpite precoce de 21,5% para 26,2%: é a técnica mais importante.
     </div>
 <pre><code>cargo run -p shape-ml --release -- generate --seed 42 --out data/   <span class="cm"># mesmos bytes, sempre</span></code></pre>
   </section>
@@ -634,8 +636,8 @@ x̂      = α·x + (1 − α)·x̂_anterior      <span class="cm"># dt ∈ [1/12
     <div class="tab-group">
       <div id="f-tensor" class="tab-panel active"><div class="card">
         <h4>O "tensor" 2D: <code>Matrix</code> (core/matrix.rs)</h4>
-        <p>Um <code>Vec&lt;f32&gt;</code> com <code>rows</code> e <code>cols</code>, em ordem <strong>row-major</strong>: o elemento (r, c) fica em <code>data[r·cols + c]</code>. Um batch de 64 imagens é uma matriz <strong>64×784</strong>: cada linha é uma imagem achatada, e o pixel (linha r, coluna c) da imagem é o índice <code>r·28 + c</code>.</p>
-        <div class="math">X ∈ ℝ<sup>B×784</sup> &nbsp;·&nbsp; W₁ ∈ ℝ<sup>784×128</sup> &nbsp;→&nbsp; H₁ ∈ ℝ<sup>B×128</sup><span class="math-tag">B = 64 no treino, 1 na inferência</span></div>
+        <p>Um <code>Vec&lt;f32&gt;</code> com <code>rows</code> e <code>cols</code>, em ordem <strong>row-major</strong>: o elemento (r, c) fica em <code>data[r·cols + c]</code>. Um batch de 32 imagens é uma matriz <strong>32×784</strong>: cada linha é uma imagem achatada, e o pixel (linha r, coluna c) da imagem é o índice <code>r·28 + c</code>.</p>
+        <div class="math">X ∈ ℝ<sup>B×784</sup> &nbsp;·&nbsp; W₁ ∈ ℝ<sup>784×256</sup> &nbsp;→&nbsp; H₁ ∈ ℝ<sup>B×256</sup><span class="math-tag">B = 32 no treino, 1 na inferência</span></div>
       </div></div>
       <div id="f-dense" class="tab-panel"><div class="card">
         <h4>Camada densa (core/dense.rs)</h4>
@@ -683,8 +685,8 @@ x̂      = α·x + (1 − α)·x̂_anterior      <span class="cm"># dt ∈ [1/12
         <h4>Adam com weight decay desacoplado (core/adam.rs)</h4>
 <pre><code>m ← β₁·m + (1−β₁)·g            v ← β₂·v + (1−β₂)·g²
 m̂ = m / (1−β₁ᵗ)                v̂ = v / (1−β₂ᵗ)          <span class="cm">// correção de viés</span>
-w ← w − lr · m̂ / (√v̂ + ε) − lr·λ·w                       <span class="cm">// λ = 1e-4, não aplicado aos biases</span></code></pre>
-        <p>β₁ = 0,9, β₂ = 0,999, ε = 1e-8, lr = 1e-3 × 0,95<sup>época</sup>. O <code>m</code> é o "momento" (a direção média) e o <code>v</code> é a escala do gradiente por parâmetro. Na prática, cada peso ganha o seu próprio passo de aprendizado.</p>
+w ← w − lr · m̂ / (√v̂ + ε) − lr·λ·w                       <span class="cm">// λ = 8,18e-4, não aplicado aos biases</span></code></pre>
+        <p>β₁ = 0,9, β₂ = 0,999, ε = 1e-8, lr = 0,00196 × 0,95<sup>época</sup> (valores escolhidos pela busca da seção 09). O <code>m</code> é o "momento" (a direção média) e o <code>v</code> é a escala do gradiente por parâmetro. Na prática, cada peso ganha o seu próprio passo de aprendizado.</p>
       </div></div>
     </div>
   </section>
@@ -695,33 +697,34 @@ w ← w − lr · m̂ / (√v̂ + ε) − lr·λ·w                       <span 
   <section id="parametros" class="reveal">
     <div class="sec-head">
       <span class="sec-num">07</span>
-      <h2 class="sec-title">Anatomia dos 108.931 parâmetros</h2>
-      <p class="sec-desc">Contagem camada por camada (pesos + biases), a mesma de <code>model.json</code> → <code>"parameters": 108931</code>.</p>
+      <h2 class="sec-title">Anatomia dos 217.603 parâmetros</h2>
+      <p class="sec-desc">Contagem camada por camada (pesos + biases), a mesma de <code>model.json</code> → <code>"parameters": 217603</code>.</p>
     </div>
     <div class="stat-row">
       <div class="stat"><div class="num" data-count="784">0</div><div class="lbl">entradas (28×28)</div></div>
-      <div class="stat"><div class="num" data-count="128">0</div><div class="lbl">oculta 1</div></div>
+      <div class="stat"><div class="num" data-count="256">0</div><div class="lbl">oculta 1</div></div>
       <div class="stat"><div class="num" data-count="64">0</div><div class="lbl">oculta 2</div></div>
       <div class="stat"><div class="num" data-count="3">0</div><div class="lbl">saídas</div></div>
     </div>
     <div class="card">
       <h4>Contagem passo a passo</h4>
-<pre><code><span class="kw">Dense 784→128</span>   784 × 128 + 128   = 100.352 + 128 = <span class="tok">100.480</span>
-<span class="kw">Dense 128→64</span>    128 × 64  + 64    =   8.192 + 64  = <span class="tok">  8.256</span>
+<pre><code><span class="kw">Dense 784→256</span>   784 × 256 + 256   = 200.704 + 256 = <span class="tok">200.960</span>
+<span class="kw">Dense 256→64</span>    256 × 64  + 64    =  16.384 + 64  = <span class="tok"> 16.448</span>
 <span class="kw">Dense 64→3</span>       64 × 3   + 3     =     192 + 3   = <span class="tok">    195</span>
-ReLU, softmax   sem parâmetros                  =       0
+ReLU, dropout,  sem parâmetros                  =       0
+softmax
 --------------------------------------------------------------
-<span class="kw">TOTAL</span>                                           = <span class="tok">108.931 ✓</span></code></pre>
+<span class="kw">TOTAL</span>                                           = <span class="tok">217.603 ✓</span></code></pre>
       <div class="param-bar" aria-label="Proporção de parâmetros por camada">
-        <div style="flex:100480; background:var(--accent)">Dense₁ · 92,24%</div>
-        <div style="flex:8256; background:var(--accent-2)" title="Dense₂ · 7,58%">7,6%</div>
-        <div style="flex:600; background:var(--c-triangle)" title="Dense₃ · 0,18%"></div>
+        <div style="flex:200960; background:var(--accent)">Dense₁ · 92,35%</div>
+        <div style="flex:16448; background:var(--accent-2)" title="Dense₂ · 7,56%">7,6%</div>
+        <div style="flex:1200; background:var(--c-triangle)" title="Dense₃ · 0,09%"></div>
       </div>
-      <p class="hint">A primeira camada concentra 92% dos parâmetros, porque cada um dos 784 pixels conecta-se a 128 neurônios. A saída tem só 195. O arquivo <code>model.json</code> tem ~1,3 MB de JSON legível.</p>
+      <p class="hint">A primeira camada concentra 92% dos parâmetros, porque cada um dos 784 pixels conecta-se a 256 neurônios. A saída tem só 195. O arquivo <code>model.json</code> tem ~2,6 MB de JSON legível. A largura 256 não foi escolhida à mão: veio da <a href="#experimentos">busca de hiperparâmetros</a> (a versão manual era 784-128-64-3, com 108.931 parâmetros).</p>
     </div>
     <div class="callout blue">
       <span class="t">Por que tão pequeno?</span>
-      A entrada é uma imagem de traço fino, com só 3 classes. ~109 mil parâmetros bastam para 100% nas formas completas. Um forward custa <strong>bem menos de 1 ms</strong> de CPU, o que deixa folga para palpites a cada 120 ms.
+      A entrada é uma imagem de traço fino, com só 3 classes. ~218 mil parâmetros bastam para 100% nas formas completas. Um palpite (pré-processamento + forward) custa <strong>≈ 0,04 ms</strong> de CPU (mediana medida no servidor), o que deixa folga para palpites a cada 120 ms.
     </div>
   </section>
 
@@ -731,8 +734,8 @@ ReLU, softmax   sem parâmetros                  =       0
   <section id="treino" class="reveal">
     <div class="sec-head">
       <span class="sec-num">08</span>
-      <h2 class="sec-title">Treinamento: 28 épocas em 8,3 segundos</h2>
-      <p class="sec-desc">Mini-batches de 64, Adam, learning rate decaindo 5% por época e <a class="gl" href="#g-early">early stopping</a> pela perda de validação. Os números abaixo são os do <code>models/training_log.csv</code> real.</p>
+      <h2 class="sec-title">Treinamento: 26 épocas em 12 segundos</h2>
+      <p class="sec-desc">Mini-batches de 32, Adam, dropout 0,2, learning rate decaindo 5% por época e <a class="gl" href="#g-early">early stopping</a> pela perda de validação (configuração escolhida pela busca da seção 09). Os números abaixo são os do <code>models/training_log.csv</code> real.</p>
     </div>
 
     <div class="grid grid-2">
@@ -741,11 +744,11 @@ ReLU, softmax   sem parâmetros                  =       0
 <pre><code><span class="kw">para</span> época em 1..=40:
     embaralha (PRNG com seed)
     aumenta + re-rasteriza (80% das amostras)
-    <span class="kw">para</span> cada batch de 64:
-        logits = model.forward_train(X)
+    <span class="kw">para</span> cada batch de 32:
+        logits = model.forward_train(X)   <span class="cm"># com dropout 0,2</span>
         (loss, dlogits) = softmax_cross_entropy
         model.backward(dlogits)
-        adam.step(...)            <span class="cm"># 108.931 pesos</span>
+        adam.step(...)            <span class="cm"># 217.603 pesos</span>
     val_loss &lt; melhor? → guarda checkpoint
     senão, 6 épocas sem melhora? → <span class="tok">para</span>
     lr ← lr × 0,95
@@ -755,12 +758,13 @@ restaura o <span class="tok">melhor</span> checkpoint</code></pre>
         <h4>Hiperparâmetros (metrics.json)</h4>
         <table style="margin:0">
           <tr><td>Init</td><td class="mono">he_normal</td></tr>
-          <tr><td>Otimizador</td><td class="mono">adam · wd 1e-4</td></tr>
-          <tr><td>LR</td><td class="mono">1e-3 · ×0,95/época</td></tr>
-          <tr><td>Batch</td><td class="mono">64</td></tr>
+          <tr><td>Camadas</td><td class="mono">256 · 64 · dropout 0,2</td></tr>
+          <tr><td>Otimizador</td><td class="mono">adam · wd 8,18e-4</td></tr>
+          <tr><td>LR</td><td class="mono">0,00196 · ×0,95/época</td></tr>
+          <tr><td>Batch</td><td class="mono">32</td></tr>
           <tr><td>Épocas</td><td class="mono">máx 40 · paciência 6</td></tr>
-          <tr><td>Rodou / melhor</td><td class="mono">28 / época 22</td></tr>
-          <tr><td>Tempo</td><td class="mono">8,32 s (release, 1 thread)</td></tr>
+          <tr><td>Rodou / melhor</td><td class="mono">26 / época 20 (early stopping)</td></tr>
+          <tr><td>Tempo</td><td class="mono">12,26 s (release, 1 thread)</td></tr>
         </table>
       </div>
     </div>
@@ -771,21 +775,97 @@ restaura o <span class="tok">melhor</span> checkpoint</code></pre>
         <button class="btn sm primary" data-chart="loss">perda</button>
         <button class="btn sm" data-chart="acc">acurácia</button>
       </div>
-      <div class="legend"><span><i style="background:var(--accent)"></i>treino (dados aumentados)</span><span><i style="background:var(--accent-3)"></i>validação</span><span><i style="background:var(--good)"></i>melhor época (22)</span></div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>treino (dados aumentados)</span><span><i style="background:var(--accent-3)"></i>validação</span><span><i style="background:var(--good)"></i>melhor época (20)</span></div>
       <svg id="train-chart" class="chart" viewBox="0 0 860 300" role="img" aria-label="Curva de aprendizado"></svg>
       <div class="readout" id="train-out">Passe o mouse no gráfico.</div>
     </div>
 
     <div class="callout amber">
       <span class="t">Por que o treino fica abaixo da validação?</span>
-      As métricas de treino por época são medidas sobre os dados <strong>aumentados</strong> (girados, cisalhados e re-truncados), que são mais difíceis que os originais. Medida nos dados originais, a acurácia final de treino é <strong>97,68%</strong>, acima da validação (96,85%), como esperado.
+      As métricas de treino por época são medidas sobre os dados <strong>aumentados</strong> (girados, cisalhados e re-truncados) e <strong>com dropout</strong>, que são mais difíceis que os originais. Medida nos dados originais, sem dropout, a acurácia final de treino é <strong>97,28%</strong>, acima da validação (96,75%), como esperado.
     </div>
 
     <div class="card accent-edge">
       <h4>Reprodutibilidade byte a byte</h4>
-      <p>Todo o acaso vem de um <a class="gl" href="#g-seed">PCG32</a> escrito à mão, com seeds derivadas de <code>--seed</code>: geração, aumento, embaralhamento (stream 11) e inicialização. O treino é single-thread em <code>f32</code>. A mesma seed produz <code>model.json</code> e <code>training_log.csv</code> <strong>idênticos byte a byte</strong>, e <code>crates/shape-ml/tests/determinism.rs</code> verifica isso.</p>
+      <p>Todo o acaso vem de um <a class="gl" href="#g-seed">PCG32</a> escrito à mão, com seeds derivadas de <code>--seed</code>: geração, aumento, embaralhamento (stream 11), dropout (stream 13) e inicialização. O treino é single-thread em <code>f32</code>. A mesma seed produz <code>model.json</code> e <code>training_log.csv</code> <strong>idênticos byte a byte</strong>, e <code>crates/shape-ml/tests/determinism.rs</code> verifica isso.</p>
 <pre><code>cargo run -p shape-ml --release -- train    --data data/ --seed 42 --out models/
 cargo run -p shape-ml --release -- evaluate --model models/model.json --data data/test.json</code></pre>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 09 EXPERIMENTOS ============ -->
+  <section id="experimentos" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">09</span>
+      <h2 class="sec-title">Busca, seeds &amp; ablação: por que esta configuração</h2>
+      <p class="sec-desc">Três experimentos respondem "por que estes hiperparâmetros?" e "por que cada técnica está aqui?". O teste nunca foi usado para decidir nada. Fontes: <code>models/tuning/</code>, <code>models/seeds/</code>, <code>models/ablation/multiseed/</code>.</p>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>1 · Busca aleatória de hiperparâmetros</h4>
+        <p>30 configurações sorteadas + a manual (trial 0), cada uma treinada com a mesma seed, <strong>escolha pela menor perda de validação</strong>. Os 31 treinos rodam em paralelo nas 12 threads da CPU em <strong>54 s</strong> (soma dos tempos dos trials ≈ 552 s). Por que aleatória e não em grade: com o mesmo orçamento, uma grade 3×3×3 vê só 3 learning rates; a busca aleatória vê 27 (Bergstra &amp; Bengio, 2012).</p>
+      </div>
+      <div class="card">
+        <h4>Espaço de busca</h4>
+        <table style="margin:0">
+          <tr><td>learning rate</td><td class="mono">log-uniforme 3e-4 … 3e-3</td></tr>
+          <tr><td>camadas</td><td class="mono">64-32 · 128-64 · 256-128 · 128 · 256-64</td></tr>
+          <tr><td>weight decay</td><td class="mono">0 (20%) ou log-unif. 1e-5 … 1e-3</td></tr>
+          <tr><td>dropout</td><td class="mono">0 · 0,1 · 0,2 · 0,3</td></tr>
+          <tr><td>batch</td><td class="mono">32 · 64 · 128</td></tr>
+          <tr><td>decaimento do LR</td><td class="mono">0,9 · 0,95 · 1,0</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <table>
+      <tr><th>#</th><th>Trial</th><th>Camadas</th><th>LR</th><th>WD</th><th>Dropout</th><th>Batch</th><th>Val loss</th><th>Val acc</th></tr>
+      <tr><td>1</td><td><b>17</b> <span class="pill green">escolhido</span></td><td class="mono">256-64</td><td class="num">0,00196</td><td class="num">8,18e-4</td><td class="num">0,2</td><td class="num">32</td><td class="num"><b>0,0719</b></td><td class="num">96,75%</td></tr>
+      <tr><td>2</td><td>21</td><td class="mono">256-128</td><td class="num">0,00104</td><td class="num">7,68e-4</td><td class="num">0,2</td><td class="num">32</td><td class="num">0,0731</td><td class="num">96,75%</td></tr>
+      <tr><td>3</td><td>11</td><td class="mono">256-64</td><td class="num">0,00125</td><td class="num">6,51e-4</td><td class="num">0,3</td><td class="num">32</td><td class="num">0,0744</td><td class="num">96,90%</td></tr>
+      <tr><td>4</td><td>0 <span class="pill gray">manual</span></td><td class="mono">128-64</td><td class="num">0,001</td><td class="num">1e-4</td><td class="num">0</td><td class="num">64</td><td class="num">0,0749</td><td class="num">96,70%</td></tr>
+      <tr><td>5</td><td>19</td><td class="mono">256-64</td><td class="num">0,000393</td><td class="num">3,65e-5</td><td class="num">0</td><td class="num">64</td><td class="num">0,0754</td><td class="num">96,55%</td></tr>
+    </table>
+    <div class="callout blue">
+      <span class="t">O que a busca mostrou (sendo honesto)</span>
+      Todos os 4 trials sorteados do top 5 têm <strong>largura 256</strong> na 1ª camada, e os 3 primeiros combinam <strong>batch 32</strong>, dropout 0,2–0,3 e weight decay ~7e-4. O learning rate não tem ótimo nítido na faixa testada: o Adam é robusto a ele. As diferenças são pequenas: a própria config manual ficou em <strong>4º de 31</strong>. O vencedor reduziu a perda de validação em 4% (0,0719 contra 0,0749), com acurácia de validação praticamente igual.
+    </div>
+
+    <h3 style="margin-top:28px">2 · Robustez com 5 seeds novas</h3>
+    <p>Uma seed só pode mentir: o melhor de 31 sorteios tende a ter tido sorte. As duas configs foram treinadas de novo com as seeds 1 a 5 (mesmos dados):</p>
+    <table>
+      <tr><th>Config</th><th>Teste</th><th>Teste 0,2–0,4</th><th>Val acc</th><th>Val loss</th><th>Palpite precoce</th></tr>
+      <tr><td><b>Busca (256-64)</b></td><td class="num">96,35% ± 0,13</td><td class="num">86,78% ± 0,64</td><td class="num"><b>96,84% ± 0,14</b></td><td class="num"><b>0,0737 ± 0,0033</b></td><td class="num">21,4% ± 0,4</td></tr>
+      <tr><td>Manual (128-64)</td><td class="num"><b>96,62% ± 0,20</b></td><td class="num">86,89% ± 1,24</td><td class="num">96,59% ± 0,21</td><td class="num">0,0779 ± 0,0032</td><td class="num">21,6% ± 0,5</td></tr>
+    </table>
+    <div class="callout amber">
+      <span class="t">Venceu na validação, não no teste</span>
+      Pelo critério combinado antes (validação), a busca vence: perda 5% menor e +0,25 p.p. de acurácia. <strong>No teste não há ganho mensurável</strong>: a manual fica 0,27 p.p. acima, dentro do ruído de ±0,8 p.p. de um teste com 2.000 desenhos. Uma explicação plausível é um leve sobreajuste à validação, usada duas vezes (early stopping e escolha entre 31 configs). <strong>Não trocamos de config olhando o teste</strong>: isso o transformaria em mais um conjunto de ajuste, e o número final deixaria de ser uma estimativa honesta. Conclusão: as duas configs são equivalentes; a da busca é um pouco mais estável.
+    </div>
+
+    <h3 style="margin-top:28px">3 · Ablação: tirar uma técnica por vez (5 seeds)</h3>
+    <table>
+      <tr><th>Variante</th><th>Val acc</th><th>Teste acc</th><th>Δ val</th><th>Δ teste</th><th>Veredito</th></tr>
+      <tr><td><b>final</b></td><td class="num">96,84% ± 0,14</td><td class="num">96,35% ± 0,13</td><td class="num">—</td><td class="num">—</td><td></td></tr>
+      <tr><td>sem aumento de dados</td><td class="num">95,43% ± 0,45</td><td class="num">95,01% ± 0,37</td><td class="num"><b>−1,41</b></td><td class="num"><b>−1,34</b></td><td><span class="pill">essencial</span></td></tr>
+      <tr><td>sem decaimento do LR</td><td class="num">96,60% ± 0,31</td><td class="num">96,12% ± 0,23</td><td class="num">−0,24</td><td class="num">−0,23</td><td><span class="pill blue">ajuda</span></td></tr>
+      <tr><td>SGD + momento no lugar do Adam</td><td class="num">96,84% ± 0,14</td><td class="num">96,51% ± 0,14</td><td class="num">0,00</td><td class="num">+0,16</td><td><span class="pill gray">empate (Adam: perda −8%, menos épocas)</span></td></tr>
+      <tr><td>Xavier no lugar de He</td><td class="num">96,94% ± 0,18</td><td class="num">96,48% ± 0,08</td><td class="num">+0,10</td><td class="num">+0,13</td><td><span class="pill gray">neutro</span></td></tr>
+      <tr><td>sem dropout</td><td class="num">96,74% ± 0,16</td><td class="num">96,60% ± 0,26</td><td class="num">−0,10</td><td class="num">+0,25</td><td><span class="pill gray">neutro</span></td></tr>
+      <tr><td>sem weight decay</td><td class="num">96,81% ± 0,22</td><td class="num">96,43% ± 0,39</td><td class="num">−0,03</td><td class="num">+0,08</td><td><span class="pill gray">neutro</span></td></tr>
+      <tr><td>sem early stopping</td><td class="num">96,95% ± 0,24</td><td class="num">96,63% ± 0,28</td><td class="num">+0,11</td><td class="num">+0,28</td><td><span class="pill gray">neutro</span></td></tr>
+    </table>
+    <div class="callout green">
+      <span class="t">Leitura</span>
+      O <strong>aumento de dados é a técnica que faz a diferença</strong>: sem ele, a perda de validação fica 59% maior e o palpite precoce passa de 21,5% para 26,2% do traço. O decaimento do LR ajuda um pouco (perda 11% pior sem ele). Adam e SGD com momento empatam na acurácia; o Adam tem perda de validação 8% menor e converge em menos épocas (30 contra 38). Dropout, weight decay, early stopping e He vs. Xavier ficam <strong>dentro do ruído</strong>: com o aumento de dados, o modelo quase não sobreajusta, então freios extras não têm o que frear. Uma técnica que não ajudou é um resultado válido: mostra que o gargalo aqui é a ambiguidade dos desenhos parciais, não o overfitting. Os 40 treinos levaram 95 s.
+    </div>
+
+    <div class="card accent-edge">
+      <h4>Por que treinar na CPU (e onde a GPU entra)</h4>
+      <p>Máquina: Ryzen 5 5600X (6 núcleos / 12 threads), 24 GB, Radeon RX 6600. A <strong>GPU é usada no navegador</strong>: o MediaPipe roda a rede de rastreamento da mão no delegate GPU (WebGL, com fallback para CPU), ~30 vezes por segundo, a parte mais pesada do app. Para o nosso treino, a GPU não compensa: (1) o modelo é minúsculo e treina em 12 s, e copiar dados entre CPU e GPU dominaria o tempo; (2) sem frameworks de ML, os kernels de GPU (multiplicação de matrizes etc.) teriam de ser escritos do zero; (3) a RX 6600 é AMD, sem CUDA, e o ROCm não a suporta oficialmente; (4) somas paralelas na GPU têm ordem não determinística e quebrariam a reprodutibilidade byte a byte, que é critério de aceitação; (5) o palpite custa ≈ 0,04 ms, e a latência que se sente é a do HTTP. O hardware é aproveitado nas <strong>12 threads</strong>: busca, seeds e ablação rodam um treino por thread. A GPU valeria a pena com modelos grandes, imagens grandes, CNNs profundas ou transformers.</p>
     </div>
   </section>
 
@@ -794,15 +874,15 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 09 RESULTADOS ============ -->
   <section id="resultados" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">09</span>
+      <span class="sec-num">10</span>
       <h2 class="sec-title">Resultados &amp; matriz de confusão</h2>
       <p class="sec-desc">Teste com 2.000 desenhos nunca vistos (seed 42), dos quais 613 completos. Fonte: <code>models/metrics.json</code>.</p>
     </div>
 
     <div class="stat-row">
-      <div class="stat"><div class="num">97,68%</div><div class="lbl">treino</div></div>
-      <div class="stat"><div class="num">96,85%</div><div class="lbl">validação</div></div>
-      <div class="stat"><div class="num">96,40%</div><div class="lbl">teste (loss 0,0878)</div></div>
+      <div class="stat"><div class="num">97,28%</div><div class="lbl">treino</div></div>
+      <div class="stat"><div class="num">96,75%</div><div class="lbl">validação</div></div>
+      <div class="stat"><div class="num">96,30%</div><div class="lbl">teste (loss 0,0952)</div></div>
       <div class="stat"><div class="num">100%</div><div class="lbl">formas completas</div></div>
     </div>
 
@@ -818,21 +898,21 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
         <table style="margin-top:14px">
           <tr><th>Classe</th><th>Precisão</th><th>Recall</th><th>F1</th></tr>
           <tr><td>círculo</td><td class="num">0,9940</td><td class="num">0,9985</td><td class="num">0,9963</td></tr>
-          <tr><td>quadrado</td><td class="num">0,9474</td><td class="num">0,9445</td><td class="num">0,9459</td></tr>
-          <tr><td>triângulo</td><td class="num">0,9504</td><td class="num">0,9489</td><td class="num">0,9497</td></tr>
+          <tr><td>quadrado</td><td class="num">0,9355</td><td class="num">0,9565</td><td class="num">0,9459</td></tr>
+          <tr><td>triângulo</td><td class="num">0,9599</td><td class="num">0,9339</td><td class="num">0,9467</td></tr>
         </table>
       </div>
     </div>
 
     <div class="widget">
       <div class="wt">Palpite precoce · quão cedo o modelo acerta?</div>
-      <p style="margin-top:0">Cada forma completa do teste é "redesenhada" em passos de 5%, com um palpite por passo, como a UI faz. A curva mostra a acurácia em cada fração. O <strong>palpite estável</strong> é a menor fração a partir da qual o palpite fica correto e <em>não muda mais</em>: em média <strong>21%</strong> do traço (mediana 15%). Por classe: círculo 16%, triângulo 19%, quadrado 27%. Nenhuma das 613 formas ficou sem palpite estável.</p>
+      <p style="margin-top:0">Cada forma completa do teste é "redesenhada" em passos de 5%, com um palpite por passo, como a UI faz. A curva mostra a acurácia em cada fração. O <strong>palpite estável</strong> é a menor fração a partir da qual o palpite fica correto e <em>não muda mais</em>: em média <strong>22,2%</strong> do traço (mediana 20%). Por classe: círculo 16,0%, triângulo 21,6%, quadrado 28,4%. Nenhuma das 613 formas ficou sem palpite estável.</p>
       <svg id="eg-chart" class="chart" viewBox="0 0 860 260" role="img" aria-label="Acurácia por fração desenhada"></svg>
     </div>
 
     <div class="callout red">
       <span class="t">Onde ele erra</span>
-      67 dos 72 erros do teste são <strong>quadrado ↔ triângulo</strong>, quase todos em desenhos muito parciais. O começo de um quadrado e o de um triângulo costumam ser a mesma coisa: uma reta ou um "L". Com 10% do traço a acurácia (43%) fica perto do acaso (33%), como esperado. O treino nunca viu menos de 20%.
+      69 dos 74 erros do teste são <strong>quadrado ↔ triângulo</strong>, quase todos em desenhos muito parciais. O começo de um quadrado e o de um triângulo costumam ser a mesma coisa: uma reta ou um "L". Com 10% do traço a acurácia (42%) fica perto do acaso (33%), como esperado. O treino nunca viu menos de 20%.
     </div>
   </section>
 
@@ -841,7 +921,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 10 INFERÊNCIA ============ -->
   <section id="inferencia" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">10</span>
+      <span class="sec-num">11</span>
       <h2 class="sec-title">Inferência em tempo real: throttle, abort, latência</h2>
       <p class="sec-desc">A mão gera dezenas de pontos por segundo. Mandar um POST por ponto inundaria o servidor, e esperar o fim do desenho tiraria a graça. A solução é um <a class="gl" href="#g-throttle">throttle</a> <em>leading + trailing</em> de 120 ms mais o cancelamento de requisições obsoletas.</p>
     </div>
@@ -867,7 +947,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 11 BACKEND ============ -->
   <section id="backend" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">11</span>
+      <span class="sec-num">12</span>
       <h2 class="sec-title">Laravel for Rust: rotas, Valid&lt;T&gt; e o Classifier</h2>
       <p class="sec-desc">O backend usa <code>laravel-rust</code> 0.3 (<strong>beta</strong>, sobre Axum + Tokio). Ele faz três coisas: serve a página Inertia, valida os traços e chama <code>shape_ml::classify</code>.</p>
     </div>
@@ -914,7 +994,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 12 FRONTEND ============ -->
   <section id="frontend" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">12</span>
+      <span class="sec-num">13</span>
       <h2 class="sec-title">O lado React (Inertia + Tailwind)</h2>
       <p class="sec-desc">Uma página, <code>ShapeGuesser.tsx</code>, composta por hooks. A lógica pesada fica em <code>lib/</code>, como funções puras sem React, fáceis de testar.</p>
     </div>
@@ -941,19 +1021,19 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 13 QUALIDADE ============ -->
   <section id="qualidade" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">13</span>
+      <span class="sec-num">14</span>
       <h2 class="sec-title">Qualidade: testes, cobertura, E2E</h2>
       <p class="sec-desc">Cobertura mínima de 90% em cada camada, verificada no CI (<code>.github/workflows/ci.yml</code>). Os números abaixo foram medidos com os comandos da tabela.</p>
     </div>
     <table>
       <tr><th>Camada</th><th>Comando</th><th>Testes</th><th>Linhas</th></tr>
-      <tr><td>ML (<code>shape-ml</code>)</td><td class="mono">cargo llvm-cov -p shape-ml --summary-only</td><td class="num">64</td><td class="num"><b>99,04%</b></td></tr>
+      <tr><td>ML (<code>shape-ml</code>)</td><td class="mono">cargo llvm-cov -p shape-ml --summary-only</td><td class="num">83</td><td class="num"><b>99,06%</b></td></tr>
       <tr><td>Backend</td><td class="mono">cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only</td><td class="num">26</td><td class="num"><b>95,65%</b></td></tr>
       <tr><td>Frontend</td><td class="mono">npm run test:coverage</td><td class="num">84</td><td class="num"><b>99,31%</b></td></tr>
-      <tr><td>E2E</td><td class="mono">npm run test:e2e</td><td colspan="2">Playwright (Chromium) em <code>e2e/</code>, contra o app real</td></tr>
+      <tr><td>E2E</td><td class="mono">npm run test:e2e</td><td class="num">36</td><td>Playwright (Chromium) contra o app real, ~24 s</td></tr>
     </table>
     <div class="grid grid-3">
-      <div class="card"><h4>ML</h4><p>Gradient check (Dense, ReLU, CE, modelo inteiro), Adam convergindo, invariâncias do <code>rasterize</code>, gerador, early stopping, determinismo byte a byte, CLI.</p></div>
+      <div class="card"><h4>ML</h4><p>Gradient check (Dense, ReLU, CE, modelo inteiro, inclusive com dropout), Adam e SGD convergindo, invariâncias do <code>rasterize</code>, gerador, early stopping, busca/seeds/ablação com 1 ou várias threads (mesmos resultados), determinismo byte a byte, CLI.</p></div>
       <div class="card"><h4>Backend</h4><p><code>#[laravel::test]</code>: caminho feliz, cada regra de 422, limites inclusivos (64 traços / 4096 pontos), 503 sem modelo ou sem métricas, página Inertia.</p></div>
       <div class="card"><h4>Frontend</h4><p>Lógica pura, hooks, componentes, MediaPipe mockado (GPU→CPU, câmera negada, offline) e a página inteira com tracker falso e <code>fetch</code> mockado.</p></div>
     </div>
@@ -965,16 +1045,18 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 14 DECISÕES ============ -->
   <section id="decisoes" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">14</span>
+      <span class="sec-num">15</span>
       <h2 class="sec-title">Decisões técnicas (e por quê)</h2>
     </div>
     <details class="term" open><summary><span class="tw">01</span>Pré-processamento no Rust, não no navegador<span class="chev">▶</span></summary><div class="term-body"><p>Uma única função rasteriza os traços sintéticos do treino e os traços reais da API. Duas implementações (uma em TS, outra em Rust) acabariam divergindo em algum detalhe de arredondamento ou de margem, e o modelo veria em produção imagens diferentes das do treino. É o <em>training/serving skew</em> descrito por Chip Huyen.</p></div></details>
     <details class="term"><summary><span class="tw">02</span>Dataset de traços, não de pixels<span class="chev">▶</span></summary><div class="term-body"><p>Com traços dá para truncar o desenho por comprimento de arco, em qualquer fração, gerando exemplos de "desenho pela metade". É exatamente o que a inferência ao vivo vê. Pixels prontos não permitiriam isso.</p></div></details>
-    <details class="term"><summary><span class="tw">03</span>MLP em vez de CNN<span class="chev">▶</span></summary><div class="term-body"><p>A entrada é pequena (28×28), há só 3 classes e os dados são sintéticos. O MLP chega a 100% nas formas completas, treina em ~8 s em Rust puro e tem forward/backward curtos o bastante para escrever, explicar e testar à mão. Uma CNN seria a próxima escolha se os desenhos reais pedirem mais invariância local.</p></div></details>
+    <details class="term"><summary><span class="tw">03</span>MLP em vez de CNN<span class="chev">▶</span></summary><div class="term-body"><p>A entrada é pequena (28×28), há só 3 classes e os dados são sintéticos. O MLP chega a 100% nas formas completas, treina em ~12 s em Rust puro e tem forward/backward curtos o bastante para escrever, explicar e testar à mão. Uma CNN seria a próxima escolha se os desenhos reais pedirem mais invariância local.</p></div></details>
     <details class="term"><summary><span class="tw">04</span>Inferência no servidor<span class="chev">▶</span></summary><div class="term-body"><p>O forward custa menos de 1 ms, e o modelo fica num lugar só, carregado uma vez. O custo é uma ida e volta HTTP por palpite, controlada pelo throttle de 120 ms e pelo abort.</p></div></details>
     <details class="term"><summary><span class="tw">05</span>Histerese na pinça + One Euro no cursor<span class="chev">▶</span></summary><div class="term-body"><p>A razão medida treme alguns centésimos de frame para frame. Com um limiar único, o traço quebraria em pedacinhos (veja a simulação da seção 03). O One Euro tira o tremor sem deixar o cursor "atrasado" quando a mão acelera.</p></div></details>
-    <details class="term"><summary><span class="tw">06</span>PRNG próprio e treino single-thread<span class="chev">▶</span></summary><div class="term-body"><p>Sem crate <code>rand</code> e sem paralelismo: a mesma seed gera os mesmos bytes em qualquer máquina. Isso torna o critério "treino reproduzível" verificável por teste, e não só uma promessa.</p></div></details>
-    <details class="term"><summary><span class="tw">07</span>Aumento de dados em vez de mais dados<span class="chev">▶</span></summary><div class="term-body"><p>No experimento, 12k amostras com aumento on-the-fly (afim + re-truncamento) superaram 36k amostras sem aumento: 96,40% contra 95,90%. Ver <code>crates/shape-ml/README.md</code>.</p></div></details>
+    <details class="term"><summary><span class="tw">06</span>PRNG próprio e treino single-thread<span class="chev">▶</span></summary><div class="term-body"><p>Sem crate <code>rand</code> e sem paralelismo <em>dentro</em> de um treino: a mesma seed gera os mesmos bytes. O paralelismo fica <em>entre</em> treinos (busca, seeds e ablação rodam um treino por thread). Isso torna o critério "treino reproduzível" verificável por teste, e não só uma promessa.</p></div></details>
+    <details class="term"><summary><span class="tw">07</span>Aumento de dados em vez de mais dados<span class="chev">▶</span></summary><div class="term-body"><p>No experimento, 12k amostras com aumento on-the-fly (afim + re-truncamento) superaram 36k amostras sem aumento: 96,40% contra 95,90%. Na ablação da config final, é a técnica que mais pesa (−1,3 p.p. no teste sem ela). Os números de 96,40% / 95,90% são históricos (dataset anterior). Ver <code>crates/shape-ml/README.md</code>.</p></div></details>
+    <details class="term"><summary><span class="tw">09</span>Busca aleatória em vez de escolher à mão<span class="chev">▶</span></summary><div class="term-body"><p>31 configurações sorteadas (incluindo a manual), escolha pela perda de validação, teste intocado. A busca aleatória vê muito mais valores distintos de cada hiperparâmetro que uma grade com o mesmo orçamento (Bergstra &amp; Bengio, 2012). Ver <a href="#experimentos">seção 09</a>.</p></div></details>
+    <details class="term"><summary><span class="tw">10</span>Treino na CPU, GPU no navegador<span class="chev">▶</span></summary><div class="term-body"><p>A GPU é usada pelo MediaPipe (delegate GPU via WebGL) para rastrear a mão a cada frame. O treino fica na CPU: modelo pequeno (12 s), sem frameworks (kernels de GPU teriam de ser escritos do zero), placa AMD sem CUDA nem ROCm oficial, e somas paralelas na GPU quebrariam a reprodutibilidade byte a byte. Ver <a href="#experimentos">seção 09</a>.</p></div></details>
     <details class="term"><summary><span class="tw">08</span>Quadrados só até ±30°<span class="chev">▶</span></summary><div class="term-body"><p>Um quadrado a 45° é um losango. Em vez de ensinar o modelo que losango é quadrado (uma convenção discutível), o losango ficou fora da distribuição, e isso está documentado nas limitações.</p></div></details>
   </section>
 
@@ -983,19 +1065,20 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 15 LIMITAÇÕES ============ -->
   <section id="limitacoes" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">15</span>
+      <span class="sec-num">16</span>
       <h2 class="sec-title">Limitações honestas</h2>
       <p class="sec-desc">O que este sistema <strong>não</strong> faz bem, e por quê.</p>
     </div>
     <div class="grid grid-2">
-      <div class="card"><h4>Só dados sintéticos</h4><p>O gerador imita a pinça, mas não foi calibrado com desenhos reais. Em uso real, espere menos que os 96,4% do teste.</p></div>
-      <div class="card"><h4>Ambiguidade em 20–40%</h4><p>Nessa faixa, quadrado e triângulo são a mesma reta ou o mesmo "L" (85,7% de acurácia). Nenhum modelo resolve isso; a confiança deve ser lida nesse contexto.</p></div>
+      <div class="card"><h4>Só dados sintéticos</h4><p>O gerador imita a pinça, mas não foi calibrado com desenhos reais. Em uso real, espere menos que os 96,30% do teste.</p></div>
+      <div class="card"><h4>Ambiguidade em 20–40%</h4><p>Nessa faixa, quadrado e triângulo são a mesma reta ou o mesmo "L" (87,11% de acurácia). Nenhum modelo resolve isso; a confiança deve ser lida nesse contexto.</p></div>
       <div class="card"><h4>Sem classe "outro"</h4><p>Uma estrela, uma espiral ou uma letra recebem um dos três rótulos, às vezes com confiança alta, porque o softmax sempre soma 1.</p></div>
       <div class="card"><h4>Losangos (&gt; 30°)</h4><p>Ficam fora da distribuição e podem virar "triângulo".</p></div>
       <div class="card"><h4>Internet para a câmera</h4><p>O WASM e o modelo do MediaPipe vêm de CDN. Offline, só o mouse/toque funciona.</p></div>
       <div class="card"><h4>Latência HTTP</h4><p>Desprezível em localhost. Num servidor remoto, a sensação de tempo real depende da rede.</p></div>
       <div class="card"><h4>Laravel for Rust é beta</h4><p>As APIs da versão 0.3 podem mudar.</p></div>
-      <div class="card"><h4>Uma seed</h4><p>Os números vêm de uma execução (seed 42). A variância entre seeds não foi medida. O MLP também não vê a ordem nem a velocidade dos pontos.</p></div>
+      <div class="card"><h4>Mão real ainda não testada</h4><p>A pinça foi validada com uma mão simulada (tracker falso no formato do MediaPipe) e com a câmera falsa do Chromium. O teste manual com uma mão de verdade é o passo final, com roteiro no <code>RELATORIO.md</code> §12.1.</p></div>
+      <div class="card"><h4>Ruído estatístico</h4><p>Teste com 2.000 desenhos ⇒ ±0,8 p.p. (IC 95%); a seed de treino sozinha move ±0,13 p.p. A busca venceu na validação, mas não melhorou o teste. Diferenças de décimos não são significativas. O MLP também não vê a ordem nem a velocidade dos pontos.</p></div>
     </div>
   </section>
 
@@ -1004,19 +1087,19 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 16 GLOSSÁRIO ============ -->
   <section id="glossario" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">16</span>
+      <span class="sec-num">17</span>
       <h2 class="sec-title">Glossário: clique em cada termo</h2>
       <p class="sec-desc">Os termos sublinhados com pontilhado ao longo do texto levam para cá.</p>
     </div>
     <details class="term" id="g-landmark"><summary><span class="tw">L</span>Landmark<span class="chev">▶</span></summary><div class="term-body"><p>Um ponto-chave da mão estimado pelo MediaPipe: 21 por mão, cada um com <code>x, y</code> normalizados (0–1) e uma profundidade relativa <code>z</code>. O índice 0 é o pulso, 4 a ponta do polegar, 8 a ponta do indicador e 9 a base do dedo médio.</p></div></details>
     <details class="term" id="g-hyst"><summary><span class="tw">H</span>Histerese<span class="chev">▶</span></summary><div class="term-body"><p>Usar dois limiares, um para ligar e outro para desligar, para que ruído perto de um limiar único não fique alternando o estado. Aqui: fecha &lt; 0,35, abre &gt; 0,50.</p></div></details>
-    <details class="term" id="g-mlp"><summary><span class="tw">M</span>MLP (Multilayer Perceptron)<span class="chev">▶</span></summary><div class="term-body"><p>Uma rede de camadas densas empilhadas, com ativações não-lineares entre elas. Aqui: 784→128→64→3, com ReLU e softmax na saída.</p></div></details>
+    <details class="term" id="g-mlp"><summary><span class="tw">M</span>MLP (Multilayer Perceptron)<span class="chev">▶</span></summary><div class="term-body"><p>Uma rede de camadas densas empilhadas, com ativações não-lineares entre elas. Aqui: 784→256→64→3, com ReLU, dropout (só no treino) e softmax na saída.</p></div></details>
     <details class="term" id="g-softmax"><summary><span class="tw">S</span>Softmax &amp; entropia cruzada<span class="chev">▶</span></summary><div class="term-body"><p>O softmax transforma logits em probabilidades que somam 1. A entropia cruzada mede <code>−ln p(classe correta)</code>: vale 0 se a rede tem certeza e acerta, e cresce sem limite se ela tem certeza e erra. Juntos, o gradiente fica simplesmente <code>p − y</code>.</p></div></details>
     <details class="term" id="g-backprop"><summary><span class="tw">B</span>Backpropagation<span class="chev">▶</span></summary><div class="term-body"><p>A regra da cadeia aplicada de trás para frente: da perda até cada peso, camada por camada, reaproveitando os valores guardados no forward.</p></div></details>
     <details class="term" id="g-gradcheck"><summary><span class="tw">G</span>Gradient check<span class="chev">▶</span></summary><div class="term-body"><p>O teste compara o gradiente analítico (backprop) com o numérico, <code>(f(w+h) − f(w−h)) / 2h</code>. Se batem, o backward está certo.</p></div></details>
     <details class="term" id="g-adam"><summary><span class="tw">A</span>Adam<span class="chev">▶</span></summary><div class="term-body"><p>Um otimizador que mantém médias móveis do gradiente (m) e do gradiente ao quadrado (v), com correção de viés, dando a cada parâmetro um passo adaptado. Aqui com weight decay desacoplado (estilo AdamW).</p></div></details>
     <details class="term" id="g-he"><summary><span class="tw">I</span>Inicialização He<span class="chev">▶</span></summary><div class="term-body"><p>Pesos sorteados de <code>N(0, 2/fan_in)</code>. Isso mantém a variância das ativações estável ao passar por camadas ReLU, que zeram metade dos valores.</p></div></details>
-    <details class="term" id="g-early"><summary><span class="tw">E</span>Early stopping<span class="chev">▶</span></summary><div class="term-body"><p>Parar o treino quando a perda de validação não melhora há N épocas (paciência 6) e restaurar o melhor checkpoint. Aqui: o melhor foi a época 22, e o treino parou na 28.</p></div></details>
+    <details class="term" id="g-early"><summary><span class="tw">E</span>Early stopping<span class="chev">▶</span></summary><div class="term-body"><p>Parar o treino quando a perda de validação não melhora há N épocas (paciência 6) e restaurar o melhor checkpoint. Aqui: o melhor foi a época 20, e o treino parou na 26.</p></div></details>
     <details class="term" id="g-seed"><summary><span class="tw">P</span>PCG32 / SplitMix64 / seed<span class="chev">▶</span></summary><div class="term-body"><p>O PCG32 é um gerador pseudoaleatório pequeno e determinístico, e o SplitMix64 "embaralha" uma seed base em seeds independentes por fluxo (split, embaralhamento, aumento). Mesma seed, mesma sequência, em qualquer máquina.</p></div></details>
     <details class="term" id="g-skew"><summary><span class="tw">T</span>Training/serving skew<span class="chev">▶</span></summary><div class="term-body"><p>Quando os dados que o modelo vê em produção são processados de forma diferente dos de treino. É um dos bugs mais comuns e silenciosos em sistemas de ML. Evitado aqui com uma única função de pré-processamento.</p></div></details>
     <details class="term" id="g-throttle"><summary><span class="tw">R</span>Throttle (leading + trailing)<span class="chev">▶</span></summary><div class="term-body"><p>Limita uma função a no máximo uma execução por janela (120 ms): a primeira chamada executa já, e a última da janela executa no fim. É diferente do <em>debounce</em>, que esperaria você parar de desenhar.</p></div></details>
@@ -1027,7 +1110,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
 <footer>
   <div class="big">Shape Guesser · do zero, sem caixa-preta</div>
   Capstone M5 · Pós-graduação em Engenharia de IA · Machine Learning do zero<br>
-  Números: <code>models/metrics.json</code>, <code>models/training_log.csv</code>, <code>data/manifest.json</code> (seed 42).
+  Números: <code>models/metrics.json</code>, <code>models/training_log.csv</code>, <code>models/tuning/</code>, <code>models/seeds/</code>, <code>models/ablation/</code>, <code>data/manifest.json</code> (seed 42). Relatório completo: <code>RELATORIO.md</code>.
 </footer>
 
 <script>
@@ -1118,13 +1201,13 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
     { ic: '✎', lb: 'Lousa', ds: 'traços', file: 'resources/js/lib/board-model.ts',
       body: '<p>Com a pinça fechada, o traço começa ou cresce (pontos a ≥ 1,5 px do anterior). Com ela aberta, o traço termina. Se a mão some por mais de 200 ms, o traço também termina. Resultado: <code>[[{x,y}…]…]</code>.</p>' },
     { ic: '⇢', lb: 'POST', ds: 'throttle 120 ms', file: 'resources/js/hooks/usePrediction.ts',
-      body: '<p>Throttle leading + trailing de 120 ms. Cada envio aborta o anterior e leva um número de sequência. O payload tem ≤ 64 traços e ≤ 4096 pontos. Veja a <a href="#inferencia">seção 10</a>.</p>' },
+      body: '<p>Throttle leading + trailing de 120 ms. Cada envio aborta o anterior e leva um número de sequência. O payload tem ≤ 64 traços e ≤ 4096 pontos. Veja a <a href="#inferencia">seção 11</a>.</p>' },
     { ic: '✓', lb: 'Valid<T>', ds: 'Laravel for Rust', file: 'src/http/handlers/predictions.rs',
       body: '<p><code>Valid&lt;NewPrediction&gt;</code>: 1–64 traços, ≤ 4096 pontos, x/y numéricos finitos. Inválido → <strong>422</strong>. Válido → <code>Classifier</code> (singleton) → <code>shape_ml::classify</code>.</p>' },
     { ic: '▦', lb: '28×28', ds: 'rasterize', file: 'crates/shape-ml/src/preprocess.rs',
       body: '<p>bbox → escala pelo maior lado → centraliza (margem de 3 px) → pincel suave. <strong>A mesma função do treino.</strong> Experimente na <a href="#preprocess">seção 04</a>.</p>' },
-    { ic: 'Σ', lb: 'MLP', ds: '784·128·64·3', file: 'crates/shape-ml/src/model.rs',
-      body: '<p>Dense 784→128 → ReLU → Dense 128→64 → ReLU → Dense 64→3. São 108.931 parâmetros e menos de 1 ms por forward.</p>' },
+    { ic: 'Σ', lb: 'MLP', ds: '784·256·64·3', file: 'crates/shape-ml/src/model.rs',
+      body: '<p>Dense 784→256 → ReLU → Dense 256→64 → ReLU → Dense 64→3 (o dropout só age no treino). São 217.603 parâmetros e ≈ 0,04 ms por palpite.</p>' },
     { ic: '%', lb: 'Softmax', ds: 'probabilidades', file: 'crates/shape-ml/src/core/softmax.rs',
       body: '<p>Os logits viram probabilidades que somam 1. O rótulo é o argmax; a confiança é o maior p. A resposta é <code>{label, confidence, probabilities, points, latency_ms}</code>.</p>' },
     { ic: '▮', lb: 'UI', ds: 'palpite + barras', file: 'resources/js/components/PredictionPanel.tsx',
@@ -1489,18 +1572,17 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
      08 · TRAINING CHART (models/training_log.csv)
      ===================================================== */
   const LOG = [
-    [1,0.417322,0.821750,0.180935,0.932000],[2,0.235166,0.901667,0.152138,0.935500],[3,0.196785,0.914833,0.137205,0.940000],
-    [4,0.177449,0.924000,0.108339,0.952000],[5,0.164838,0.928750,0.110144,0.957500],[6,0.158231,0.932917,0.099529,0.960000],
-    [7,0.146537,0.938917,0.100017,0.961500],[8,0.145587,0.936000,0.095463,0.962500],[9,0.145618,0.936500,0.107321,0.954500],
-    [10,0.132115,0.940333,0.090133,0.961500],[11,0.128992,0.942583,0.091669,0.954500],[12,0.130359,0.942250,0.086644,0.965000],
-    [13,0.130463,0.943250,0.085313,0.963500],[14,0.129557,0.944000,0.092870,0.962000],[15,0.128107,0.943500,0.088494,0.960500],
-    [16,0.121536,0.946417,0.080388,0.966000],[17,0.121393,0.945583,0.086289,0.962500],[18,0.123415,0.946750,0.081827,0.965500],
-    [19,0.114354,0.947833,0.080475,0.965500],[20,0.117070,0.946667,0.080848,0.966000],[21,0.114202,0.950833,0.080082,0.967000],
-    [22,0.117700,0.946417,0.076911,0.968500],[23,0.113219,0.949500,0.080413,0.963000],[24,0.113499,0.951000,0.078466,0.965500],
-    [25,0.114800,0.948667,0.078055,0.966000],[26,0.110371,0.951250,0.083290,0.963000],[27,0.112711,0.949000,0.084192,0.964500],
-    [28,0.107260,0.952750,0.077674,0.969000]
+    [1,0.416421,0.816333,0.168425,0.933500],[2,0.259054,0.890500,0.139374,0.941500],[3,0.220317,0.905250,0.140287,0.939000],
+    [4,0.206761,0.912333,0.117409,0.951000],[5,0.189517,0.918750,0.095780,0.961500],[6,0.178435,0.923917,0.094067,0.961000],
+    [7,0.165082,0.932333,0.096034,0.961500],[8,0.169300,0.923750,0.085016,0.966000],[9,0.166934,0.929000,0.087910,0.965000],
+    [10,0.152665,0.934500,0.093736,0.960500],[11,0.151638,0.933583,0.091507,0.960000],[12,0.148486,0.935417,0.080968,0.965000],
+    [13,0.146038,0.934833,0.080818,0.968000],[14,0.146249,0.934000,0.090045,0.961000],[15,0.142423,0.937417,0.083577,0.962500],
+    [16,0.135475,0.941000,0.082958,0.964500],[17,0.139654,0.939917,0.082946,0.963500],[18,0.136452,0.940417,0.079051,0.964500],
+    [19,0.128580,0.943417,0.077562,0.966500],[20,0.127474,0.943167,0.071895,0.967500],[21,0.130305,0.943167,0.074928,0.964500],
+    [22,0.131825,0.941917,0.073961,0.967500],[23,0.127587,0.943250,0.076693,0.969000],[24,0.123792,0.945417,0.073311,0.968000],
+    [25,0.128518,0.943500,0.072522,0.970000],[26,0.122724,0.946833,0.076987,0.965000]
   ];
-  const BEST = 22;
+  const BEST = 20;
   const tc = $('#train-chart');
   let chartMode = 'loss';
   function lineChart(svg, opts) {
@@ -1527,15 +1609,15 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   function drawTrain() {
     const isLoss = chartMode === 'loss';
     const geo = lineChart(tc, {
-      xmin: 1, xmax: 28, xticks: [1, 5, 10, 15, 20, 22, 25, 28], xfmt: t => String(t), xlabel: 'época',
+      xmin: 1, xmax: 26, xticks: [1, 5, 10, 15, 20, 26], xfmt: t => String(t), xlabel: 'época',
       ymin: isLoss ? 0 : 0.8, ymax: isLoss ? 0.45 : 1.0,
       yticks: isLoss ? [0, 0.1, 0.2, 0.3, 0.4] : [0.8, 0.85, 0.9, 0.95, 1.0],
       yfmt: t => isLoss ? t.toFixed(1) : Math.round(t * 100) + '%',
       animate: true,
       before: (svg, xs, ys, g) => {
-        svgEl('rect', { x: xs(BEST), y: g.T, width: xs(28) - xs(BEST), height: g.H - g.T - g.B, fill: 'rgba(217,119,6,.08)' }, svg);
+        svgEl('rect', { x: xs(BEST), y: g.T, width: xs(26) - xs(BEST), height: g.H - g.T - g.B, fill: 'rgba(217,119,6,.08)' }, svg);
         svgEl('line', { x1: xs(BEST), x2: xs(BEST), y1: g.T, y2: g.H - g.B, stroke: '#15803d', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
-        svgEl('text', { x: xs(BEST) - 6, y: g.T + 14, fill: '#15803d', 'text-anchor': 'end' }, svg).textContent = 'melhor época: 22 · +6 sem melhora → para na 28';
+        svgEl('text', { x: xs(BEST) - 6, y: g.T + 14, fill: '#15803d', 'text-anchor': 'end' }, svg).textContent = 'melhor época: 20 · +6 sem melhora → para na 26';
       },
       series: [
         { color: '#d9480f', pts: LOG.map(r => [r[0], isLoss ? r[1] : r[2]]) },
@@ -1546,10 +1628,10 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
     tc.onmousemove = ev => {
       const r = tc.getBoundingClientRect();
       const x = ((ev.clientX - r.left) / r.width) * geo.W;
-      const ep = Math.max(1, Math.min(28, Math.round(1 + ((x - geo.L) / (geo.W - geo.L - geo.R)) * 27)));
+      const ep = Math.max(1, Math.min(LOG.length, Math.round(1 + ((x - geo.L) / (geo.W - geo.L - geo.R)) * (LOG.length - 1))));
       const row = LOG[ep - 1];
       cursor.setAttribute('x1', geo.xs(ep)); cursor.setAttribute('x2', geo.xs(ep)); cursor.setAttribute('opacity', .35);
-      $('#train-out').innerHTML = `época <b>${ep}</b>${ep === BEST ? ' (melhor)' : ''} · treino: loss ${row[1].toFixed(4)}, acc ${fmtPct(row[2], 2)} · validação: loss <b>${row[3].toFixed(4)}</b>, acc <b>${fmtPct(row[4], 2)}</b> · lr ${(0.001 * Math.pow(0.95, ep - 1)).toExponential(3)}`;
+      $('#train-out').innerHTML = `época <b>${ep}</b>${ep === BEST ? ' (melhor)' : ''} · treino: loss ${row[1].toFixed(4)}, acc ${fmtPct(row[2], 2)} · validação: loss <b>${row[3].toFixed(4)}</b>, acc <b>${fmtPct(row[4], 2)}</b> · lr ${(0.00196 * Math.pow(0.95, ep - 1)).toExponential(3)}`;
     };
   }
   $$('[data-chart]').forEach(b => b.addEventListener('click', () => {
@@ -1562,7 +1644,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   /* =====================================================
      09 · RESULTS (models/metrics.json)
      ===================================================== */
-  const CM = [[666, 1, 0], [4, 630, 33], [0, 34, 632]];
+  const CM = [[666, 1, 0], [3, 638, 26], [1, 43, 622]];
   const cmGrid = $('#cm-grid');
   const hdr = t => { const d = document.createElement('div'); d.className = 'h'; d.innerHTML = t; cmGrid.appendChild(d); };
   hdr('real ↓ / prev. →'); CLASS_NAMES.forEach(n => hdr(n));
@@ -1584,7 +1666,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
       cmGrid.appendChild(c);
     });
   });
-  const BC = [['0,2–0,4', 0.8571, 357], ['0,4–0,6', 0.957, 372], ['0,6–0,8', 0.9852, 337], ['0,8–1,0', 1.0, 934]];
+  const BC = [['0,2–0,4', 0.8711, 357], ['0,4–0,6', 0.9516, 372], ['0,6–0,8', 0.9703, 337], ['0,8–1,0', 1.0, 934]];
   const bcBars = $('#bc-bars');
   BC.forEach(([k, v, n]) => {
     const d = document.createElement('div'); d.className = 'bar';
@@ -1595,15 +1677,15 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   const bcio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('.fill', bcBars).forEach((f, i) => { f.style.width = (BC[i][1] * 100) + '%'; }); bcio.disconnect(); } }), { threshold: .3 });
   bcio.observe(bcBars);
 
-  const EG = [[0.10, 0.4339], [0.20, 0.6917], [0.25, 0.7732], [0.30, 0.8907], [0.40, 0.9494], [0.50, 0.9723], [0.60, 0.9739], [0.70, 0.9902], [0.75, 0.9951], [0.80, 0.9984], [0.90, 0.9984], [1.00, 1.0]];
+  const EG = [[0.10, 0.4192], [0.20, 0.6835], [0.25, 0.7684], [0.30, 0.8744], [0.40, 0.9364], [0.50, 0.9625], [0.60, 0.9674], [0.70, 0.9886], [0.75, 0.9951], [0.80, 0.9984], [0.90, 1.0], [1.00, 1.0]];
   lineChart($('#eg-chart'), {
     height: 260, xmin: 0.1, xmax: 1, xticks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], xfmt: t => Math.round(t * 100) + '%', xlabel: 'fração do traço desenhada',
     ymin: 0.3, ymax: 1.0, yticks: [0.33, 0.5, 0.7, 0.9, 1.0], yfmt: t => Math.round(t * 100) + '%',
     before: (svg, xs, ys, g) => {
       svgEl('line', { x1: g.L, x2: g.W - g.R, y1: ys(1 / 3), y2: ys(1 / 3), stroke: '#b91c1c', 'stroke-dasharray': '3 4' }, svg);
       svgEl('text', { x: g.W - g.R - 4, y: ys(1 / 3) - 6, 'text-anchor': 'end', fill: '#b91c1c' }, svg).textContent = 'acaso (33%)';
-      svgEl('line', { x1: xs(0.21), x2: xs(0.21), y1: g.T, y2: g.H - g.B, stroke: '#d9480f', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
-      svgEl('text', { x: xs(0.21) + 6, y: g.T + 14, fill: '#d9480f' }, svg).textContent = 'palpite estável médio: 21%';
+      svgEl('line', { x1: xs(0.222), x2: xs(0.222), y1: g.T, y2: g.H - g.B, stroke: '#d9480f', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
+      svgEl('text', { x: xs(0.222) + 6, y: g.T + 14, fill: '#d9480f' }, svg).textContent = 'palpite estável médio: 22,2%';
     },
     series: [{ color: '#1c7ed6', pts: EG, dots: true }],
   });
