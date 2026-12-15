@@ -1,0 +1,82 @@
+{
+  "format_version": 1,
+  "generator_version": "1.0.0",
+  "seed": 42,
+  "classes": [
+    "circle",
+    "square",
+    "triangle"
+  ],
+  "splits": {
+    "test": {
+      "file": "test.json",
+      "seed": 2821987367452030388,
+      "size": 2000,
+      "class_counts": {
+        "circle": 667,
+        "square": 667,
+        "triangle": 666
+      },
+      "complete_samples": 613,
+      "mean_completion": 0.714,
+      "checksum_fnv1a64": "d439801fd238a948"
+    },
+    "train": {
+      "file": "train.json",
+      "seed": 10380292754602983369,
+      "size": 12000,
+      "class_counts": {
+        "circle": 4000,
+        "square": 4000,
+        "triangle": 4000
+      },
+      "complete_samples": 3606,
+      "mean_completion": 0.72,
+      "checksum_fnv1a64": "435051aa11053d55"
+    },
+    "val": {
+      "file": "val.json",
+      "seed": 15168101218759171709,
+      "size": 2000,
+      "class_counts": {
+        "circle": 667,
+        "square": 667,
+        "triangle": 666
+      },
+      "complete_samples": 593,
+      "mean_completion": 0.725,
+      "checksum_fnv1a64": "146b8f7598010efe"
+    }
+  },
+  "generator_params": {
+    "rotation_deg": 30.0,
+    "free_rotation_prob": 0.15,
+    "aspect_min": 0.8,
+    "aspect_max": 1.25,
+    "completion_min": 0.2,
+    "complete_prob": 0.3,
+    "close_min": -0.06,
+    "close_max": 0.1,
+    "split_prob": 0.15,
+    "tremor_min": 0.002,
+    "tremor_max": 0.012,
+    "wobble_min": 0.005,
+    "wobble_max": 0.03,
+    "corner_round_max": 0.2,
+    "corner_overshoot_max": 0.08,
+    "points_min": 30,
+    "points_max": 140,
+    "size_min": 60.0,
+    "size_max": 420.0,
+    "canvas_width": 800.0,
+    "canvas_height": 600.0
+  },
+  "preprocessing": {
+    "grid": 28,
+    "input_size": 784,
+    "margin": 3.0,
+    "brush_core": 0.5,
+    "brush_radius": 1.5,
+    "min_points": 3
+  }
+}

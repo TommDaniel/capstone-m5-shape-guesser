@@ -1,6 +1,8 @@
 use laravel::prelude::*;
-use serde_json::json;
+
+use crate::http::handlers::{model, predictions};
 
 pub fn routes(route: &mut Router) {
-    route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+    route.post("/predict", predictions::store);
+    route.get("/model", model::show);
 }

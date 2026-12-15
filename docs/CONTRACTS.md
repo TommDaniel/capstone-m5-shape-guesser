@@ -87,12 +87,14 @@ Metadados do modelo para a UI e documentação (lidos de `models/metrics.json`):
   "classes": ["circle", "square", "triangle"],
   "architecture": "MLP 784-128-64-3 (ReLU, softmax)",
   "parameters": 109123,
-  "metrics": { "test_accuracy": 0.97, "by_completion": { "0.25-0.5": 0.8, "0.5-0.75": 0.93, "0.75-1.0": 0.98 } },
+  "test_accuracy": 0.97,
+  "by_completion": { "0.2-0.4": 0.8, "0.4-0.6": 0.9, "0.6-0.8": 0.95, "0.8-1.0": 0.98 },
   "trained_at": "2026-12-15T00:00:00Z",
   "seed": 42
 }
 ```
-(`metrics.json` é JSON livre produzido pelo treino; o endpoint repassa `metrics.json` mesclado com `classes`.)
+(`metrics.json` é produzido pelo treino com as métricas **no nível raiz**; o endpoint repassa o arquivo mesclado com `classes`.
+503 `{"error":"metrics_unavailable"}` se não existir.)
 
 ### `GET /` — página Inertia `ShapeGuesser`
 

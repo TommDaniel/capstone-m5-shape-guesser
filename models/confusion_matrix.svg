@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="470" height="460" viewBox="0 0 470 460" font-family="system-ui, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="16" y="24" font-size="15" fill="#191919">Matriz de confusão — teste (2000 amostras)</text>
+<text x="275" y="52" text-anchor="middle" fill="#666666">previsto</text>
+<text x="20" y="245" fill="#666666" transform="rotate(-90 20 245)" text-anchor="middle">real</text>
+<text x="165" y="72" text-anchor="middle" fill="#191919">circle</text>
+<text x="102" y="139" text-anchor="end" fill="#191919">circle</text>
+<text x="275" y="72" text-anchor="middle" fill="#191919">square</text>
+<text x="102" y="249" text-anchor="end" fill="#191919">square</text>
+<text x="385" y="72" text-anchor="middle" fill="#191919">triangle</text>
+<text x="102" y="359" text-anchor="end" fill="#191919">triangle</text>
+<rect x="111" y="81" width="108" height="108" rx="4" fill="#0b3f8a"><title>real circle → previsto circle: 666 (99.9%)</title></rect>
+<text x="165" y="135" text-anchor="middle" font-size="18" fill="#ffffff">666</text>
+<text x="165" y="155" text-anchor="middle" fill="#ffffff">99.9%</text>
+<rect x="221" y="81" width="108" height="108" rx="4" fill="#f0f6fe"><title>real circle → previsto square: 1 (0.1%)</title></rect>
+<text x="275" y="135" text-anchor="middle" font-size="18" fill="#191919">1</text>
+<text x="275" y="155" text-anchor="middle" fill="#191919">0.1%</text>
+<rect x="331" y="81" width="108" height="108" rx="4" fill="#f0f6fe"><title>real circle → previsto triangle: 0 (0.0%)</title></rect>
+<text x="385" y="135" text-anchor="middle" font-size="18" fill="#191919">0</text>
+<text x="385" y="155" text-anchor="middle" fill="#191919">0.0%</text>
+<rect x="111" y="191" width="108" height="108" rx="4" fill="#eff5fd"><title>real square → previsto circle: 4 (0.6%)</title></rect>
+<text x="165" y="245" text-anchor="middle" font-size="18" fill="#191919">4</text>
+<text x="165" y="265" text-anchor="middle" fill="#191919">0.6%</text>
+<rect x="221" y="191" width="108" height="108" rx="4" fill="#184990"><title>real square → previsto square: 630 (94.5%)</title></rect>
+<text x="275" y="245" text-anchor="middle" font-size="18" fill="#ffffff">630</text>
+<text x="275" y="265" text-anchor="middle" fill="#ffffff">94.5%</text>
+<rect x="331" y="191" width="108" height="108" rx="4" fill="#e5edf8"><title>real square → previsto triangle: 33 (4.9%)</title></rect>
+<text x="385" y="245" text-anchor="middle" font-size="18" fill="#191919">33</text>
+<text x="385" y="265" text-anchor="middle" fill="#191919">4.9%</text>
+<rect x="111" y="301" width="108" height="108" rx="4" fill="#f0f6fe"><title>real triangle → previsto circle: 0 (0.0%)</title></rect>
+<text x="165" y="355" text-anchor="middle" font-size="18" fill="#191919">0</text>
+<text x="165" y="375" text-anchor="middle" fill="#191919">0.0%</text>
+<rect x="221" y="301" width="108" height="108" rx="4" fill="#e4edf8"><title>real triangle → previsto square: 34 (5.1%)</title></rect>
+<text x="275" y="355" text-anchor="middle" font-size="18" fill="#191919">34</text>
+<text x="275" y="375" text-anchor="middle" fill="#191919">5.1%</text>
+<rect x="331" y="301" width="108" height="108" rx="4" fill="#174890"><title>real triangle → previsto triangle: 632 (94.9%)</title></rect>
+<text x="385" y="355" text-anchor="middle" font-size="18" fill="#ffffff">632</text>
+<text x="385" y="375" text-anchor="middle" fill="#ffffff">94.9%</text>
+<text x="16" y="444" fill="#666666">Cor e % = fração da linha (recall por classe real).</text>
+</svg>

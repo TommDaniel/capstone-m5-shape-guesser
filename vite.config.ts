@@ -13,7 +13,8 @@ export default defineConfig(({ isSsrBuild }) => ({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        // data/ and models/ hold generated ML artifacts (owned by the training pipeline).
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'data/**', 'models/**'],
     },
     plugins: lazyPlugins(() => [
         laravel({
@@ -25,6 +26,19 @@ export default defineConfig(({ isSsrBuild }) => ({
         react(),
         tailwindcss(),
     ]),
+    test: {
+        environment: 'jsdom',
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        setupFiles: ['resources/js/test/setup.ts'],
+        coverage: {
+            provider: 'v8',
+            include: ['resources/js/**/*.{ts,tsx}'],
+            // app.tsx is the Inertia bootstrap (createInertiaApp); everything else is measured.
+            exclude: ['resources/js/app.tsx', 'resources/js/test/**', 'resources/js/**/*.test.{ts,tsx}'],
+            reporter: ['text', 'text-summary', 'html', 'json-summary'],
+            thresholds: { lines: 90, statements: 90, functions: 90, branches: 85 },
+        },
+    },
     ssr: isSsrBuild ? { noExternal: true } : undefined,
     server: {
         host: 'localhost',
