@@ -1,0 +1,10 @@
+[package]
+name = "shape-ml"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Classificador de formas (círculo/quadrado/triângulo) do zero, sem frameworks de ML"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
