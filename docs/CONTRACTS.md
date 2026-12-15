@@ -54,7 +54,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
 
 ## HTTP API (Laravel for Rust)
 
-Modelo carregado uma vez (lazy, `OnceLock`) do caminho em `SHAPE_MODEL_PATH`
+Modelo carregado uma vez (lazy, serviço `Classifier` registrado com `#[singleton]` no container) do caminho em `SHAPE_MODEL_PATH`
 (padrão: `models/model.json` relativo à raiz do projeto).
 
 ### `POST /api/predict`
@@ -86,7 +86,7 @@ Metadados do modelo para a UI e documentação (lidos de `models/metrics.json`):
 {
   "classes": ["circle", "square", "triangle"],
   "architecture": "MLP 784-128-64-3 (ReLU, softmax)",
-  "parameters": 109123,
+  "parameters": 108931,
   "test_accuracy": 0.97,
   "by_completion": { "0.2-0.4": 0.8, "0.4-0.6": 0.9, "0.6-0.8": 0.95, "0.8-1.0": 0.98 },
   "trained_at": "2026-12-15T00:00:00Z",

@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shape Guesser — Arquitetura Explicada do Zero (Interactive Textbook)</title>
+<style>
+  /* ============================================================
+     DESIGN SYSTEM — "Editorial ML Textbook"
+     Warm paper + deep ink, one vermilion accent (giz/marcador),
+     expressive serif for narrative, mono for data. Motion with purpose.
+     ============================================================ */
+  :root {
+    --paper: #f6f2e9;
+    --paper-2: #efe9db;
+    --ink: #1f1d1a;
+    --ink-soft: #57534b;
+    --ink-faint: #8a857a;
+    --accent: #d9480f;        /* vermelhão — o "marcador" da lousa */
+    --accent-2: #c2255c;
+    --accent-3: #1c7ed6;
+    --amber: #d97706;
+    --good: #15803d;
+    --bad: #b91c1c;
+    --line: #d8d0bd;
+    --line-strong: #b9ae94;
+    --card: #fffdf7;
+    --card-2: #fbf8ef;
+    --c-circle: #1c7ed6;
+    --c-square: #d9480f;
+    --c-triangle: #7048e8;
+    --shadow: 0 1px 2px rgba(31,29,26,.06), 0 12px 32px -18px rgba(31,29,26,.25);
+    --mono: "SFMono-Regular", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --radius: 14px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(1200px 500px at 90% -10%, rgba(217,72,15,.10), transparent 60%),
+      radial-gradient(1000px 500px at -10% 10%, rgba(28,126,214,.07), transparent 55%),
+      var(--paper);
+    color: var(--ink);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: rgba(217,72,15,.22); }
+  a { color: var(--accent); }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- REVEAL ON SCROLL ---------- */
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); will-change: opacity, transform; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* ============ HERO ============ */
+  .hero { padding: 90px 0 40px; text-align: center; position: relative; }
+  .hero .kicker { font: 600 12px var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); display: inline-flex; align-items: center; gap: 10px; }
+  .hero .kicker::before, .hero .kicker::after { content:""; width: 34px; height: 1px; background: var(--accent); opacity:.5; }
+  .hero h1 { font: 800 clamp(44px, 8vw, 74px)/1.02 var(--serif); margin: 18px 0 8px; letter-spacing: -.02em; }
+  .hero h1 .tilde { color: var(--accent); }
+  .hero .sub { font: 400 18px var(--serif); color: var(--ink-soft); max-width: 700px; margin: 14px auto 30px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .badge { font: 600 12px var(--mono); padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink-soft); transition: transform .25s, box-shadow .25s, border-color .25s; }
+  .badge:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent); color: var(--accent); }
+  .badge.hot { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .badge.good { background: var(--good); border-color: var(--good); color:#fff; }
+  @keyframes pulse-dot { 0%,100%{opacity:.35; transform:scale(.8)} 50%{opacity:1; transform:scale(1)} }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background: currentColor; margin-right:6px; animation: pulse-dot 2s infinite; }
+
+  /* hero shapes doodle */
+  .doodle { margin: 34px auto 0; max-width: 520px; }
+  .doodle svg { width: 100%; height: auto; }
+  .doodle path { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 4.5s ease-in-out infinite; }
+  .doodle path.p2 { animation-delay: .6s; } .doodle path.p3 { animation-delay: 1.2s; }
+  @keyframes draw { 0% { stroke-dashoffset: 600; } 45%,80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -600; } }
+
+  /* ============ PIPELINE STRIP ============ */
+  .pipeline { margin: 34px auto 0; max-width: 960px; display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pipe-stage { flex: 1 1 96px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 8px; position: relative; box-shadow: var(--shadow); transition: transform .3s, border-color .3s, background .3s; text-align: center; cursor: pointer; font: inherit; color: inherit; }
+  .pipe-stage:hover { transform: translateY(-4px); border-color: var(--accent); }
+  .pipe-stage.on { border-color: var(--accent); background: #fff3ec; transform: translateY(-4px); }
+  .pipe-stage .ic { font: 700 18px var(--serif); color: var(--accent); display:block; }
+  .pipe-stage .lb { display:block; font: 700 11px var(--sans); margin-top: 3px; color: var(--ink); }
+  .pipe-stage .ds { display:block; font: 500 10px var(--mono); color: var(--ink-faint); margin-top: 2px; }
+  #flow-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 7px; }
+  #flow-stages .pipe-arr { display: none; }
+  .pipe-arr { align-self: center; color: var(--accent); font-weight: 900; font-size: 18px; flex: 0 0 auto; animation: flow-arr 1.6s infinite; }
+  @keyframes flow-arr { 0%,100%{transform:translateX(0); opacity:.5} 50%{transform:translateX(5px); opacity:1} }
+
+  /* ============ CONTENT ============ */
+  section { padding: 64px 0; }
+  .rule { height:1px; border:0; background: linear-gradient(90deg, transparent, var(--line-strong), transparent); margin: 0; }
+  .sec-head { margin-bottom: 30px; }
+  .sec-num { font: 700 22px var(--serif); color: var(--accent); display: block; margin-bottom: 2px; }
+  .sec-title { font: 800 clamp(28px, 5vw, 42px)/1.1 var(--serif); letter-spacing: -.01em; }
+  .sec-desc { color: var(--ink-soft); max-width: 760px; margin-top: 10px; font-size: 16.5px; }
+  h3 { font: 800 24px var(--serif); margin: 34px 0 14px; }
+  h4 { font: 700 16px var(--sans); margin: 4px 0 8px; color: var(--accent-2); }
+  p { margin: 12px 0; }
+  ul, ol { margin: 12px 0 12px 22px; }
+  li { margin: 6px 0; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin: 16px 0; box-shadow: var(--shadow); }
+  .card.accent-edge { border-left: 4px solid var(--accent); }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .grid > .card { margin: 0; }
+
+  .callout { border-radius: 12px; padding: 16px 18px; margin: 16px 0; font-size: 15px; border: 1px solid; }
+  .callout.blue { background: rgba(28,126,214,.07); border-color: rgba(28,126,214,.3); }
+  .callout.amber { background: rgba(217,119,6,.08); border-color: rgba(217,119,6,.35); }
+  .callout.green { background: rgba(21,128,61,.08); border-color: rgba(21,128,61,.3); }
+  .callout.red { background: rgba(217,72,15,.07); border-color: rgba(217,72,15,.35); }
+  .callout .t { font: 700 13px var(--mono); letter-spacing:.08em; text-transform: uppercase; display:block; margin-bottom:6px; }
+  .callout.blue .t { color: var(--accent-3); } .callout.amber .t { color: var(--amber); }
+  .callout.green .t { color: var(--good); } .callout.red .t { color: var(--accent); }
+
+  /* ---------- CODE ---------- */
+  pre { background: #1f1d1a; color: #e7e2d6; border-radius: 12px; padding: 18px 20px; overflow-x: auto; font: 400 13.5px/1.6 var(--mono); margin: 16px 0; box-shadow: var(--shadow); }
+  code { font: 500 0.92em var(--mono); background: rgba(217,72,15,.09); color: var(--accent-2); padding: 2px 6px; border-radius: 5px; }
+  pre code { background:none; color:inherit; padding:0; font-size: inherit; }
+  .tok { color: #f0a868; } .fn { color: #8ee7c6; } .cm { color: #8d8676; font-style: italic; } .kw { color: #c4b5fd; }
+
+  /* ---------- TABLES ---------- */
+  table { width:100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
+  th { background: var(--accent); color:#fff; text-align:left; padding: 12px 14px; font: 700 12px var(--mono); letter-spacing:.05em; text-transform: uppercase; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom:none; }
+  tr:nth-child(even) td { background: rgba(31,29,26,.02); }
+  td.mono, .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+  td.num { text-align: right; font-family: var(--mono); }
+
+  /* ---------- MATH ---------- */
+  .math { display:block; text-align:center; font: italic 500 19px/1.7 var(--serif); margin: 14px 0; padding: 12px; background: var(--card-2); border: 1px dashed var(--line-strong); border-radius: 10px; overflow-x: auto; }
+  .math .up { font-style: normal; }
+  .math-tag { display:block; font: 500 12px var(--mono); color: var(--ink-faint); font-style: normal; margin-top: 2px; }
+
+  /* ---------- GLOSSARY ---------- */
+  .term { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; overflow: hidden; scroll-margin-top: 30px; }
+  .term > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 15px 18px; cursor: pointer; font: 700 15.5px var(--sans); }
+  .term > summary::-webkit-details-marker { display:none; }
+  .term > summary .tw { color: var(--accent); font-family: var(--mono); font-weight:800; font-size: 13px; min-width: 26px; }
+  .term > summary .chev { margin-left:auto; transition: transform .3s; color: var(--ink-faint); }
+  .term[open] > summary .chev { transform: rotate(90deg); }
+  .term > summary:hover { background: var(--card-2); }
+  .term.flash { animation: flash 1.4s ease; }
+  @keyframes flash { 0%,100% { box-shadow: none; } 30% { box-shadow: 0 0 0 4px rgba(217,72,15,.35); } }
+  .term-body { padding: 4px 18px 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-soft); }
+  a.gl { color: inherit; text-decoration: none; border-bottom: 1.5px dotted var(--accent); cursor: help; }
+  a.gl:hover { color: var(--accent); }
+
+  /* ============ TABS ============ */
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin: 18px 0 14px; }
+  .tab-btn, .btn { font: 700 13px var(--mono); padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink-soft); cursor: pointer; transition: all .25s; }
+  .tab-btn.active, .btn.primary { background: var(--accent); border-color: var(--accent); color:#fff; }
+  .tab-btn:hover:not(.active), .btn:hover:not(.primary) { border-color: var(--accent); color: var(--accent); }
+  .btn.sm { padding: 6px 12px; font-size: 12px; }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; animation: fadeup .4s ease; }
+  @keyframes fadeup { from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none} }
+
+  .pill { display:inline-block; font: 600 11px var(--mono); padding: 3px 9px; border-radius: 999px; background: rgba(217,72,15,.1); color: var(--accent); margin: 2px; }
+  .pill.blue { background: rgba(28,126,214,.12); color: var(--accent-3); }
+  .pill.green { background: rgba(21,128,61,.12); color: var(--good); }
+  .pill.gray { background: rgba(31,29,26,.07); color: var(--ink-soft); }
+  .pill.violet { background: rgba(112,72,232,.12); color: var(--c-triangle); }
+
+  /* ============ STATS ============ */
+  .stat-row { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin: 26px 0; }
+  .stat { flex: 1 1 150px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 14px; text-align:center; box-shadow: var(--shadow); }
+  .stat .num { font: 800 34px var(--serif); color: var(--accent); }
+  .stat .lbl { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing:.06em; color: var(--ink-faint); margin-top:4px; }
+
+  /* ============ WIDGETS ============ */
+  .widget { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin: 18px 0; box-shadow: var(--shadow); }
+  .widget .wt { font: 800 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; display:flex; align-items:center; gap:8px; }
+  .widget .wt::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse-dot 2s infinite; }
+  .row { display:flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .row > * { min-width: 0; }
+  .controls { display:flex; flex-wrap:wrap; gap: 8px; align-items:center; margin: 10px 0; }
+  .readout { font: 500 13px/1.7 var(--mono); color: var(--ink-soft); background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .readout b { color: var(--ink); }
+  input[type=range] { accent-color: var(--accent); width: 100%; }
+  label.sl { display:block; font: 600 12px var(--mono); color: var(--ink-soft); margin-top: 8px; }
+  canvas { display:block; }
+
+  .board-wrap { position: relative; flex: 1 1 380px; }
+  #pp-board { width: 100%; aspect-ratio: 4/3; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; touch-action: none; cursor: crosshair; box-shadow: inset 0 0 0 1px rgba(0,0,0,.02); }
+  .raster-wrap { flex: 0 1 300px; }
+  #pp-raster { width: 280px; height: 280px; max-width: 100%; image-rendering: pixelated; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+  .hint { font: 500 12px var(--mono); color: var(--ink-faint); margin-top: 6px; }
+
+  .gauge { position: relative; height: 26px; border-radius: 8px; background: linear-gradient(90deg, rgba(21,128,61,.18) 0 35%, rgba(217,119,6,.18) 35% 50%, rgba(28,126,214,.12) 50% 100%); border: 1px solid var(--line); margin: 14px 0 22px; }
+  .gauge .mk { position:absolute; top:-4px; bottom:-4px; width:2px; background: var(--ink); }
+  .gauge .mk span { position:absolute; top: 30px; left: -18px; font: 600 11px var(--mono); color: var(--ink-soft); white-space: nowrap; }
+  .gauge .needle { position:absolute; top:-7px; width: 14px; height: 40px; margin-left: -7px; border-radius: 7px; background: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: left .12s; }
+  .state-chip { display:inline-block; font: 800 14px var(--mono); padding: 6px 14px; border-radius: 999px; color: #fff; }
+  .state-chip.closed { background: var(--good); } .state-chip.open { background: var(--accent-3); }
+
+  .bars .bar { display:grid; grid-template-columns: 96px 1fr 64px; align-items:center; gap: 10px; margin: 7px 0; font: 600 13px var(--mono); }
+  .bars .track { height: 16px; border-radius: 8px; background: rgba(31,29,26,.07); overflow: hidden; }
+  .bars .fill { height: 100%; border-radius: 8px; transition: width .35s cubic-bezier(.16,1,.3,1); }
+  .bars .v { text-align: right; }
+
+  .cm-grid { display:grid; grid-template-columns: 110px repeat(3, 1fr); gap: 4px; max-width: 520px; font: 600 13px var(--mono); }
+  .cm-grid .h { display:flex; align-items:center; justify-content:center; color: var(--ink-soft); font-size: 12px; padding: 6px; text-align:center; }
+  .cm-grid .c { aspect-ratio: 1.6; display:flex; flex-direction: column; align-items:center; justify-content:center; border-radius: 8px; cursor: pointer; transition: transform .2s; border: 2px solid transparent; }
+  .cm-grid .c:hover, .cm-grid .c.sel { transform: scale(1.04); border-color: var(--ink); }
+  .cm-grid .c small { font-weight: 500; font-size: 10.5px; opacity: .8; }
+
+  .chart { width: 100%; height: auto; display:block; }
+  .chart text { font: 500 11px var(--mono); fill: var(--ink-faint); }
+  .chart .axis { stroke: var(--line-strong); }
+  .chart .gridl { stroke: var(--line); stroke-dasharray: 3 4; }
+  .legend { display:flex; flex-wrap:wrap; gap: 14px; font: 600 12px var(--mono); color: var(--ink-soft); margin: 6px 0; }
+  .legend i { display:inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+
+  .ds-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ds-grid figure { text-align:center; }
+  .ds-grid canvas { width: 100%; height: auto; background:#fff; border:1px solid var(--line); border-radius: 8px; }
+  .ds-grid canvas.r { image-rendering: pixelated; width: 70%; margin: 6px auto 0; }
+  .ds-grid figcaption { font: 600 11px var(--mono); color: var(--ink-faint); margin-top: 4px; }
+
+  .param-bar { display:flex; height: 34px; border-radius: 10px; overflow:hidden; border: 1px solid var(--line); margin: 14px 0; font: 700 11px var(--mono); color:#fff; }
+  .param-bar div { display:flex; align-items:center; justify-content:center; white-space: nowrap; overflow: hidden; }
+
+  /* ============ FILE TREE ============ */
+  .filedir { font: 500 13px var(--mono); background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 16px 20px; line-height:1.9; box-shadow: var(--shadow); overflow-x:auto; white-space: pre; }
+  .filedir .d { color: var(--accent); font-weight:700; }
+  .filedir .desc { color: var(--ink-faint); font-style: italic; }
+
+  /* ============ FOOTER / TOC ============ */
+  footer { padding: 50px 0; text-align:center; color: var(--ink-faint); font: 400 13px var(--sans); border-top: 1px solid var(--line); margin-top: 40px; }
+  footer .big { font: 700 22px var(--serif); color: var(--ink); margin-bottom: 6px; }
+  .toc-card { position: fixed; top: 20px; right: 18px; width: 230px; max-height: calc(100vh - 40px); overflow-y: auto; background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); font-size: 12.5px; display: none; z-index: 5; }
+  @media (min-width: 1500px){ .toc-card{display:block} }
+  .toc-card .tt { font: 800 13px var(--mono); text-transform: uppercase; letter-spacing:.08em; color: var(--accent); margin-bottom: 8px; }
+  .toc-card a { display:block; color: var(--ink-soft); text-decoration:none; padding: 3px 0; transition: color .2s, padding-left .2s; }
+  .toc-card a:hover, .toc-card a.cur { color: var(--accent); padding-left: 5px; }
+
+  @media (max-width: 640px){
+    .hero { padding: 60px 0 24px; }
+    .wrap { padding: 0 16px; }
+    .pipe-arr { display:none; }
+    .ds-grid { grid-template-columns: repeat(2, 1fr); }
+    .bars .bar { grid-template-columns: 80px 1fr 54px; }
+    table { display: block; overflow-x: auto; }
+    .cm-grid { grid-template-columns: 74px repeat(3, 1fr); font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .doodle path, .dot, .pipe-arr { animation: none; stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="toc-card" aria-label="Sumário">
+  <div class="tt">Sumário</div>
+  <a href="#visao">01 · O que é</a>
+  <a href="#fluxo">02 · O Grande Fluxo</a>
+  <a href="#pinca">03 · Mão &amp; Pinça</a>
+  <a href="#preprocess">04 · Pré-processamento</a>
+  <a href="#dataset">05 · Dataset sintético</a>
+  <a href="#fundamentos">06 · Fundamentos</a>
+  <a href="#parametros">07 · Os 108.931 parâmetros</a>
+  <a href="#treino">08 · Treinamento</a>
+  <a href="#resultados">09 · Resultados</a>
+  <a href="#inferencia">10 · Inferência ao vivo</a>
+  <a href="#backend">11 · Laravel for Rust</a>
+  <a href="#frontend">12 · React</a>
+  <a href="#qualidade">13 · Qualidade</a>
+  <a href="#decisoes">14 · Decisões</a>
+  <a href="#limitacoes">15 · Limitações</a>
+  <a href="#glossario">16 · Glossário</a>
+</nav>
+
+<div class="wrap">
+  <header class="hero reveal in">
+    <div class="kicker">Capstone M5 · Machine Learning do zero</div>
+    <h1>Desenhe no ar.<br>A rede <span class="tilde">adivinha antes</span>.</h1>
+    <p class="sub">Um livro-texto interativo sobre o <strong>Shape Guesser</strong>: você faz uma <strong>pinça</strong> com os dedos na frente da webcam, desenha numa lousa e um <strong>MLP de 108.931 parâmetros, escrito do zero em Rust</strong>, chuta se é círculo, quadrado ou triângulo enquanto o desenho ainda está pela metade.</p>
+    <div class="badges">
+      <span class="badge hot"><span class="dot"></span>Rust puro · zero frameworks de ML</span>
+      <span class="badge">MLP 784·128·64·3</span>
+      <span class="badge">Adam + early stopping</span>
+      <span class="badge">Laravel for Rust 0.3</span>
+      <span class="badge">React + Inertia</span>
+      <span class="badge good"><span class="dot"></span>96,40% no teste</span>
+    </div>
+
+    <div class="doodle" aria-hidden="true">
+      <svg viewBox="0 0 520 140">
+        <path d="M95 70 m-48 0 a48 46 0 1 0 96 0 a48 46 0 1 0 -96 0" stroke="var(--c-circle)"/>
+        <path class="p2" d="M212 26 L304 24 L307 114 L214 116 Z" stroke="var(--c-square)"/>
+        <path class="p3" d="M425 22 L478 116 L372 114 Z" stroke="var(--c-triangle)"/>
+      </svg>
+    </div>
+
+    <div class="pipeline" aria-label="Pipeline resumido">
+      <div class="pipe-stage"><span class="ic">◉</span><span class="lb">Webcam</span><span class="ds">640×480</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">∴</span><span class="lb">21 landmarks</span><span class="ds">MediaPipe</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">⌁</span><span class="lb">Pinça</span><span class="ds">0,35 / 0,50</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">✎</span><span class="lb">Lousa</span><span class="ds">traços x,y</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">▦</span><span class="lb">28×28</span><span class="ds">rasterize</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">Σ</span><span class="lb">MLP</span><span class="ds">108.931 params</span></div>
+      <div class="pipe-arr">→</div>
+      <div class="pipe-stage"><span class="ic">%</span><span class="lb">Palpite</span><span class="ds">softmax</span></div>
+    </div>
+  </header>
+</div>
+
+<hr class="rule">
+
+<div class="wrap">
+  <div class="stat-row">
+    <div class="stat"><div class="num" data-count="108931">0</div><div class="lbl">Parâmetros</div></div>
+    <div class="stat"><div class="num" data-count="16000">0</div><div class="lbl">Amostras sintéticas</div></div>
+    <div class="stat"><div class="num" data-count="9640" data-div="100" data-suffix="%">0</div><div class="lbl">Acurácia no teste</div></div>
+    <div class="stat"><div class="num" data-count="21" data-suffix="%">0</div><div class="lbl">Traço p/ palpite estável</div></div>
+  </div>
+
+  <!-- ============ 01 VISÃO ============ -->
+  <section id="visao" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <h2 class="sec-title">O que é o Shape Guesser?</h2>
+      <p class="sec-desc">Um app web com <strong>dois canvas</strong>. À esquerda fica a webcam, com o esqueleto da mão. À direita fica uma lousa branca onde você desenha <strong>com a pinça</strong> (polegar + indicador). Um classificador treinado <strong>do zero</strong> tenta adivinhar a forma em tempo real e mostra o palpite e as probabilidades.</p>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <h4>O que ele faz</h4>
+        <p>Enquanto você desenha, a cada <strong>~120 ms</strong> os traços vão para o servidor e voltam como <strong>três probabilidades</strong>: círculo, quadrado e triângulo. Ao abrir a pinça, sai um palpite final.</p>
+      </div>
+      <div class="card">
+        <h4>Como é feito</h4>
+        <p>O núcleo é um <a class="gl" href="#g-mlp">MLP</a> 784→128→64→3, escrito à mão em <strong>Rust</strong>: matriz, camadas, <a class="gl" href="#g-backprop">backprop</a>, <a class="gl" href="#g-adam">Adam</a> e PRNG, sem nenhum framework de ML. Ele é treinado com <strong>16.000 desenhos sintéticos</strong>, a maioria <em>incompletos</em>.</p>
+      </div>
+      <div class="card">
+        <h4>Entregáveis</h4>
+        <p>O app (Laravel for Rust + React), o modelo em <code>models/model.json</code>, a evidência de treino (<code>metrics.json</code>, <code>training_log.csv</code>, SVGs), o <strong>gerador</strong> do dataset com splits e este documento.</p>
+      </div>
+    </div>
+
+    <div class="callout red">
+      <span class="t">O MediaPipe NÃO classifica nada</span>
+      O MediaPipe HandLandmarker é um detector de <strong>pontos da mão</strong>: transforma cada frame em 21 coordenadas (pulso, articulações e pontas dos dedos). A regra "a pinça está fechada?" é geometria nossa (<a href="#pinca">seção 03</a>). <strong>Quem decide se é círculo, quadrado ou triângulo é o nosso MLP</strong>, treinado neste repositório e executado no servidor Rust.
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card accent-edge">
+        <h4>As 5 peças do quebra-cabeça</h4>
+        <p>1. <strong>Tracking</strong>: landmarks → pinça → cursor suavizado.<br>
+        2. <strong>Lousa</strong>: acumula traços <code>[[{x,y}…]…]</code>.<br>
+        3. <strong>Pré-processamento</strong>: traços → imagem 28×28 (o mesmo código no treino e na API).<br>
+        4. <strong>Modelo</strong>: MLP + softmax, treinado com Adam.<br>
+        5. <strong>Loop ao vivo</strong>: throttle, abort e painel de probabilidades.</p>
+      </div>
+      <div class="card">
+        <h4>Rodando em 5 comandos</h4>
+        <pre><code>cp .env.example .env
+cargo run -- key:generate
+npm ci
+npm run build
+cargo run -- serve        <span class="cm"># http://127.0.0.1:8000</span>
+
+<span class="cm"># sem câmera? mouse/toque também desenham.</span>
+<span class="cm"># para testes: /?tracker=fake</span></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 02 FLUXO ============ -->
+  <section id="fluxo" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <h2 class="sec-title">O Grande Fluxo: da webcam ao palpite</h2>
+      <p class="sec-desc">Clique em cada estágio (ou aperte <em>animar</em>) para ver o que acontece ali, em qual arquivo e com quais números.</p>
+    </div>
+
+    <div class="widget" id="flow">
+      <div class="wt">Pipeline interativo</div>
+      <div class="pipeline" id="flow-stages" style="margin-top:4px"></div>
+      <div class="controls" style="justify-content:center; margin-top:16px">
+        <button class="btn primary sm" id="flow-play">▶ animar</button>
+        <button class="btn sm" id="flow-prev">◀ anterior</button>
+        <button class="btn sm" id="flow-next">próximo ▶</button>
+      </div>
+      <div class="card" id="flow-detail" style="margin-bottom:0"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-frame">1 · Por frame (~30–60×/s)</button>
+      <button class="tab-btn" data-tab="tab-pred">2 · Por predição (≤ 8×/s)</button>
+      <button class="tab-btn" data-tab="tab-json">3 · Exemplo concreto</button>
+    </div>
+    <div class="tab-group">
+      <div id="tab-frame" class="tab-panel active"><div class="card"><pre><code><span class="kw">A cada frame da câmera (requestAnimationFrame)</span>
+1. <span class="fn">detectForVideo</span>   — HandLandmarker devolve 21 landmarks (0–1) ou nada
+2. <span class="fn">pinchRatio</span>       — d(4,8) / d(0,9)
+3. <span class="fn">PinchDetector</span>    — histerese: fecha &lt; <span class="tok">0.35</span>, abre &gt; <span class="tok">0.50</span>
+4. <span class="fn">cameraToBoard</span>    — ponto médio 4–8, espelho x' = 1 − x, área ativa (margem 10%)
+5. <span class="fn">OneEuroFilter2D</span>  — suaviza o cursor (minCutoff 1,2 Hz, beta 15)
+6. <span class="fn">BoardModel</span>       — fechada: begin/extend · aberta: end · sumiu &gt; 200 ms: end
+7. <span class="fn">render</span>           — redesenha webcam + esqueleto e a lousa</code></pre></div></div>
+      <div id="tab-pred" class="tab-panel"><div class="card"><pre><code><span class="kw">A cada ponto novo na lousa</span>
+1. <span class="fn">throttle(120 ms)</span>   — leading + trailing: no máximo ~8 envios/s
+2. <span class="fn">toPayload</span>          — tira traços vazios, ≤ 64 traços, ≤ 4096 pontos
+3. <span class="fn">Predictor.request</span>  — aborta a anterior (AbortController), seq++
+4. <span class="fn">POST /api/predict</span>  — Valid&lt;NewPrediction&gt; (422 se inválido)
+5. <span class="fn">Classifier</span>         — singleton → shape_ml::classify
+6. <span class="fn">rasterize</span>          — bbox → escala → centraliza → 28×28
+7. <span class="fn">Model::predict</span>     — Dense·ReLU·Dense·ReLU·Dense → softmax
+8. <span class="fn">UI</span>                 — descarta se seq antiga; senão atualiza rótulo + barras
+<span class="cm"># traço terminou → throttle.cancel() + request imediato (palpite final)</span></code></pre></div></div>
+      <div id="tab-json" class="tab-panel"><div class="card">
+        <p>Request (coordenadas no espaço lógico 640×480 da lousa, arredondadas a 0,1 px):</p>
+<pre><code>POST /api/predict
+{ <span class="kw">"strokes"</span>: [ [ {<span class="kw">"x"</span>: 320.0, <span class="kw">"y"</span>: 90.0}, {<span class="kw">"x"</span>: 371.3, <span class="kw">"y"</span>: 100.2}, … ] ] }</code></pre>
+        <p>Response 200:</p>
+<pre><code>{ <span class="kw">"label"</span>: <span class="tok">"circle"</span>, <span class="kw">"confidence"</span>: 0.91,
+  <span class="kw">"probabilities"</span>: { <span class="kw">"circle"</span>: 0.91, <span class="kw">"square"</span>: 0.06, <span class="kw">"triangle"</span>: 0.03 },
+  <span class="kw">"points"</span>: 57, <span class="kw">"latency_ms"</span>: 0.42 }
+<span class="cm"># &lt; 3 pontos → label: null, confidence 0, probabilidades 0 (UI: "Continue desenhando…")</span></code></pre>
+        <p class="hint">Valores ilustrativos do contrato (<code>docs/CONTRACTS.md</code>).</p>
+      </div></div>
+    </div>
+
+    <div class="callout green">
+      <span class="t">Regra de ouro deste projeto</span>
+      O pré-processamento existe <strong>em um único lugar</strong>: <code>crates/shape-ml/src/preprocess.rs</code>. O gerador de dataset e a API chamam a mesma função, então o modelo vê em produção imagens feitas <em>exatamente</em> como as do treino. Isso evita o <a class="gl" href="#g-skew">training/serving skew</a>.
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 03 PINÇA ============ -->
+  <section id="pinca" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <h2 class="sec-title">Tracking de mão &amp; a pinça</h2>
+      <p class="sec-desc">O MediaPipe entrega 21 <a class="gl" href="#g-landmark">landmarks</a> por frame. Usamos quatro deles: <strong>0</strong> (pulso), <strong>4</strong> (ponta do polegar), <strong>8</strong> (ponta do indicador) e <strong>9</strong> (base do dedo médio).</p>
+    </div>
+
+    <div class="math">ratio = d(<span class="up">4</span>, <span class="up">8</span>) ÷ d(<span class="up">0</span>, <span class="up">9</span>)<span class="math-tag">distância polegar↔indicador dividida pelo "tamanho da palma" → não depende da distância até a câmera</span></div>
+
+    <div class="widget">
+      <div class="wt">Demo · arraste a razão e veja a histerese</div>
+      <div class="row">
+        <svg id="hand-svg" viewBox="0 0 300 270" style="flex:0 1 300px; width:100%; max-width:300px; background:var(--card-2); border:1px solid var(--line); border-radius:12px" role="img" aria-label="Mão esquemática com landmarks 0, 4, 8 e 9"></svg>
+        <div style="flex:1 1 320px">
+          <label class="sl" for="pinch-slider">ratio = <span id="pinch-val">0.80</span></label>
+          <input type="range" id="pinch-slider" min="0" max="1" step="0.01" value="0.8">
+          <div class="gauge" id="pinch-gauge">
+            <div class="mk" style="left:35%"><span>0,35 fecha</span></div>
+            <div class="mk" style="left:50%"><span>0,50 abre</span></div>
+            <div class="needle" id="pinch-needle" style="left:80%"></div>
+          </div>
+          <p>Estado: <span class="state-chip open" id="pinch-state">ABERTA</span></p>
+          <p class="hint" id="pinch-explain">Desça o slider abaixo de 0,35 para fechar. Depois suba para 0,45: a pinça continua <b>fechada</b>, porque só reabre acima de 0,50.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Demo · por que histerese? (mão tremendo)</div>
+      <p style="margin-top:0">A mesma razão ruidosa passa por dois detectores: um <strong>limiar único</strong> (0,425, o meio do caminho) e a <strong>histerese</strong> (0,35 / 0,50). Cada troca de estado é um traço quebrado na lousa.</p>
+      <canvas id="hyst-canvas" width="900" height="210" style="width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff"></canvas>
+      <div class="controls"><button class="btn primary sm" id="hyst-run">↻ nova simulação</button><span class="readout" id="hyst-out"></span></div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Do landmark ao cursor</h4>
+        <p><strong>Cursor</strong> = ponto médio entre 4 e 8. Na selfie o x é espelhado (<code>x' = 1 − x</code>). Uma <strong>área ativa</strong> recorta 10% de cada borda da câmera (o retângulo tracejado da webcam) e estica o centro para a lousa inteira:</p>
+        <pre><code>lousa_x = clamp((1 − x − 0.1) / 0.8) × 640
+lousa_y = clamp((y − 0.1) / 0.8) × 480</code></pre>
+      </div>
+      <div class="card">
+        <h4>Filtro One Euro</h4>
+        <p>Um passa-baixa <strong>adaptativo</strong> (Casiez et al., CHI 2012): o corte sobe com a velocidade. Parado, o cursor fica suave; em movimento rápido, o atraso é pequeno.</p>
+        <pre><code>cutoff = minCutoff + beta·|dx̂/dt|    <span class="cm"># 1,2 Hz + 15·|v|</span>
+α      = 1 / (1 + τ/dt),  τ = 1/(2π·cutoff)
+x̂      = α·x + (1 − α)·x̂_anterior      <span class="cm"># dt ∈ [1/120 s, 0,25 s]</span></code></pre>
+      </div>
+    </div>
+    <div class="callout blue">
+      <span class="t">Robustez</span>
+      Mão sumiu por <strong>mais de 200 ms</strong> (<code>HAND_LOST_MS</code>)? O traço termina e o filtro é zerado. Falhas menores (um frame perdido) não quebram o traço. Pontos a menos de 1,5 px do anterior são descartados. Mouse e mão nunca "roubam" o traço um do outro.
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 04 PRÉ-PROCESSAMENTO ============ -->
+  <section id="preprocess" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <h2 class="sec-title">Pré-processamento: traços → 28×28</h2>
+      <p class="sec-desc">A rede não recebe pontos, e sim uma <strong>imagem 28×28</strong> (784 números em [0, 1]). Abaixo está uma porta para JavaScript, linha por linha, de <code>preprocess::rasterize</code>. <strong>Desenhe na lousa</strong> e veja, ao vivo, a imagem que o MLP receberia.</p>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Demo · desenhe e veja a entrada da rede</div>
+      <div class="row">
+        <div class="board-wrap">
+          <canvas id="pp-board" width="640" height="480" aria-label="Lousa de desenho"></canvas>
+          <div class="hint">mouse / dedo / caneta · espaço lógico 640×480, igual ao app</div>
+        </div>
+        <div class="raster-wrap">
+          <canvas id="pp-raster" width="280" height="280" aria-label="Imagem 28×28"></canvas>
+          <div class="hint" id="pp-hover">passe o mouse na grade para ver o valor do pixel</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn sm" data-ex="circle">○ exemplo círculo</button>
+        <button class="btn sm" data-ex="square">□ exemplo quadrado</button>
+        <button class="btn sm" data-ex="triangle">△ exemplo triângulo</button>
+        <button class="btn sm" id="pp-undo">↶ desfazer</button>
+        <button class="btn primary sm" id="pp-clear">limpar</button>
+      </div>
+      <label class="sl" for="pp-frac">mostrar só os primeiros <span id="pp-frac-v">100</span>% dos pontos (simula o desenho parcial)</label>
+      <input type="range" id="pp-frac" min="5" max="100" value="100">
+      <div class="readout" id="pp-info" style="margin-top:10px">Desenhe algo…</div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Os 4 passos (preprocess.rs)</h4>
+        <ol>
+          <li><strong>Bounding box</strong> de todos os pontos finitos. NaN e ∞ são ignorados.</li>
+          <li><strong>Escala pelo maior lado</strong>: <code>scale = (28 − 2·3) / max(w, h)</code>, o que preserva a proporção. Um ponto só dá <code>scale = 0</code> e cai no centro, sem divisão por zero.</li>
+          <li><strong>Centraliza</strong> o centro da bbox em (14, 14), com margem de 3 px.</li>
+          <li><strong>Pincel suave</strong>: para cada pixel perto de um segmento, <code>v = clamp((1,5 − d) / 1,0)</code>, onde d é a distância do centro do pixel ao segmento. Segmentos sobrepostos ficam com o <strong>máximo</strong>, não com a soma.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4>Propriedades que os testes garantem</h4>
+        <ul>
+          <li><strong>Invariante a translação e escala</strong>: um quadrado em (0,0) de 50 px e um em (3,4) de 5000 px geram a mesma imagem (diferença &lt; 1e-4).</li>
+          <li><strong>Proporção preservada</strong>: um retângulo 2:1 continua 2:1.</li>
+          <li><strong>Entradas degeneradas</strong>: vazio, NaN, ponto único, linha reta e coordenadas de 1e30 nunca produzem NaN.</li>
+          <li>Menos de <strong>3 pontos</strong> (<code>MIN_POINTS</code>) → sem palpite.</li>
+        </ul>
+      </div>
+    </div>
+<pre><code><span class="cm">// crates/shape-ml/src/preprocess.rs (trecho)</span>
+<span class="kw">let</span> side   = (max_x - min_x).max(max_y - min_y) <span class="kw">as</span> f64;
+<span class="kw">let</span> target = GRID <span class="kw">as</span> f64 - <span class="tok">2.0</span> * MARGIN <span class="kw">as</span> f64;           <span class="cm">// 22</span>
+<span class="kw">let</span> scale  = <span class="kw">if</span> side &gt; <span class="tok">1e-9</span> { target / side } <span class="kw">else</span> { <span class="tok">0.0</span> };
+<span class="cm">// …</span>
+<span class="kw">let</span> v = ((BRUSH_RADIUS - d) / (BRUSH_RADIUS - BRUSH_CORE)).<span class="fn">clamp</span>(<span class="tok">0.0</span>, <span class="tok">1.0</span>);
+<span class="kw">if</span> v &gt; *px { *px = v; }                                   <span class="cm">// máximo, não soma</span></code></pre>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 05 DATASET ============ -->
+  <section id="dataset" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <h2 class="sec-title">Dataset sintético &amp; desenhos parciais</h2>
+      <p class="sec-desc">Não existe dataset público de "pinça na webcam desenhando formas pela metade". Por isso o dataset é <strong>gerado</strong>, e o gerador produz <strong>traços</strong>, não pixels. Com traços dá para <strong>cortar o desenho</strong> em qualquer fração (<code>completion</code>), que é exatamente o que a inferência ao vivo enxerga.</p>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Demo · uma forma em 30 / 50 / 75 / 100%</div>
+      <div class="ds-grid" id="ds-grid"></div>
+      <div class="controls"><button class="btn primary sm" id="ds-new">↻ novo exemplo</button><span class="hint" style="margin:0">Versão <strong>simplificada</strong> em JS do gerador real, só para ilustrar. A rasterização usa a mesma porta da seção 04. Prévias reais: <code>data/samples/strokes.svg</code> e <code>rasters.svg</code>.</span></div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>O que o gerador (Rust) varia</h4>
+        <ul>
+          <li><strong>Forma</strong>: elipse com ondulação no raio · retângulo irregular · triângulo equilátero, isósceles ou retângulo. Proporção 0,8–1,25.</li>
+          <li><strong>Cantos</strong> arredondados (Bézier), com <em>overshoot</em> ou vivos.</li>
+          <li><strong>Rotação</strong> de ±30°. Círculos e triângulos têm rotação livre em 15% dos casos; quadrados nunca passam de ±30°.</li>
+          <li><strong>Início e sentido</strong> aleatórios; o fechamento fica entre −6% e +10%.</li>
+          <li><strong>Mão</strong>: espaçamento irregular, tremor de 0,2–1,2%, oscilação de 0,5–3%. Em 15% dos casos o traço se quebra em 2 (a pinça solta sem querer).</li>
+          <li><strong>Parcial</strong>: 30% completas; o resto tem <code>completion ~ U(0,2, 1)</code>, truncada por comprimento de arco.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Splits (data/manifest.json)</h4>
+        <table style="margin:0">
+          <tr><th>Split</th><th>N</th><th>Completas</th><th>Compl. média</th></tr>
+          <tr><td>train</td><td class="num">12.000</td><td class="num">3.606</td><td class="num">0,720</td></tr>
+          <tr><td>val</td><td class="num">2.000</td><td class="num">593</td><td class="num">0,725</td></tr>
+          <tr><td>test</td><td class="num">2.000</td><td class="num">613</td><td class="num">0,714</td></tr>
+        </table>
+        <p>Balanceado (<code>classe = i mod 3</code>). Seed base <strong>42</strong>. Cada split recebe uma seed derivada via <a class="gl" href="#g-seed">SplitMix64</a>, e cada amostra usa um PRNG derivado de (seed do split, índice). O manifest guarda os checksums FNV-1a (<code>435051aa…</code>, <code>146b8f75…</code>, <code>d439801f…</code>).</p>
+      </div>
+    </div>
+
+    <div class="callout amber">
+      <span class="t">Aumento de dados on-the-fly</span>
+      A cada época, 80% das amostras de treino recebem uma transformação afim pequena (rotação ±10°, escala ±12%, cisalhamento ±0,12), e 35% delas são <strong>re-truncadas</strong>, sem que a completion caia abaixo de 0,2. Depois são <strong>rasterizadas de novo</strong> pelo mesmo <code>rasterize</code>. No experimento do <code>crates/shape-ml/README.md</code>, o aumento rendeu mais do que triplicar o dataset: <strong>96,40%</strong> com 12k + aumento, contra 95,90% com 36k sem aumento e 94,70% com 12k sem aumento.
+    </div>
+<pre><code>cargo run -p shape-ml --release -- generate --seed 42 --out data/   <span class="cm"># mesmos bytes, sempre</span></code></pre>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 06 FUNDAMENTOS ============ -->
+  <section id="fundamentos" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <h2 class="sec-title">Fundamentos: a matemática do MLP</h2>
+      <p class="sec-desc">Tudo aqui está implementado à mão em <code>crates/shape-ml/src/core/</code> e conferido por <a class="gl" href="#g-gradcheck">gradient check</a> numérico nos testes.</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="f-tensor">Matriz</button>
+      <button class="tab-btn" data-tab="f-dense">Dense</button>
+      <button class="tab-btn" data-tab="f-relu">ReLU</button>
+      <button class="tab-btn" data-tab="f-softmax">Softmax + CE</button>
+      <button class="tab-btn" data-tab="f-backprop">Backprop</button>
+      <button class="tab-btn" data-tab="f-adam">Adam</button>
+    </div>
+    <div class="tab-group">
+      <div id="f-tensor" class="tab-panel active"><div class="card">
+        <h4>O "tensor" 2D: <code>Matrix</code> (core/matrix.rs)</h4>
+        <p>Um <code>Vec&lt;f32&gt;</code> com <code>rows</code> e <code>cols</code>, em ordem <strong>row-major</strong>: o elemento (r, c) fica em <code>data[r·cols + c]</code>. Um batch de 64 imagens é uma matriz <strong>64×784</strong>: cada linha é uma imagem achatada, e o pixel (linha r, coluna c) da imagem é o índice <code>r·28 + c</code>.</p>
+        <div class="math">X ∈ ℝ<sup>B×784</sup> &nbsp;·&nbsp; W₁ ∈ ℝ<sup>784×128</sup> &nbsp;→&nbsp; H₁ ∈ ℝ<sup>B×128</sup><span class="math-tag">B = 64 no treino, 1 na inferência</span></div>
+      </div></div>
+      <div id="f-dense" class="tab-panel"><div class="card">
+        <h4>Camada densa (core/dense.rs)</h4>
+        <div class="math">Y = X·W + b<span class="math-tag">Y[b,o] = Σᵢ X[b,i]·W[i,o] + b[o]</span></div>
+        <p>Os pesos ficam em <code>[input, output]</code> row-major. Um detalhe de desempenho: o laço pula entradas <strong>iguais a zero</strong>, e como a imagem 28×28 é quase toda branca (0), o forward fica bem mais barato. A inicialização é <a class="gl" href="#g-he">He</a> normal: <code>W ~ N(0, 2/fan_in)</code>, com bias zero.</p>
+      </div></div>
+      <div id="f-relu" class="tab-panel"><div class="card">
+        <h4>ReLU (core/relu.rs)</h4>
+        <div class="math">ReLU(x) = max(0, x) &nbsp;&nbsp;&nbsp; ∂ReLU/∂x = 1 se x &gt; 0, senão 0</div>
+        <p>A não-linearidade entre as camadas. Sem ela, três Dense empilhadas seriam uma única transformação linear. No backward, guardamos uma <strong>máscara</strong> de quem foi positivo no forward e deixamos passar só o gradiente desses.</p>
+      </div></div>
+      <div id="f-softmax" class="tab-panel"><div class="card">
+        <h4>Softmax + entropia cruzada (core/softmax.rs, core/loss.rs)</h4>
+        <div class="math">pₖ = e<sup>zₖ − max z</sup> / Σⱼ e<sup>zⱼ − max z</sup> &nbsp;&nbsp;&nbsp; L = −(1/B) Σ<sub>b</sub> ln p<sub>b, y_b</sub><span class="math-tag">subtrair o máximo não muda o resultado e evita overflow</span></div>
+        <div class="math">∂L/∂zₖ = (pₖ − 1[k = y]) / B<span class="math-tag">o gradiente combinado: sem Jacobiana do softmax, sem dividir por p minúsculo</span></div>
+        <div class="widget" style="margin-bottom:0">
+          <div class="wt">Demo · logits → probabilidades → perda</div>
+          <div class="row">
+            <div style="flex:1 1 260px">
+              <label class="sl">z círculo = <span id="z0v">2.0</span></label><input type="range" id="z0" min="-5" max="5" step="0.1" value="2">
+              <label class="sl">z quadrado = <span id="z1v">0.5</span></label><input type="range" id="z1" min="-5" max="5" step="0.1" value="0.5">
+              <label class="sl">z triângulo = <span id="z2v">-1.0</span></label><input type="range" id="z2" min="-5" max="5" step="0.1" value="-1">
+              <label class="sl" for="ztarget">classe verdadeira</label>
+              <select id="ztarget" class="btn sm" style="margin-top:4px"><option value="0">círculo</option><option value="1">quadrado</option><option value="2">triângulo</option></select>
+            </div>
+            <div style="flex:1 1 300px">
+              <div class="bars" id="sm-bars"></div>
+              <div class="readout" id="sm-out"></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div id="f-backprop" class="tab-panel"><div class="card">
+        <h4>Backpropagation = regra da cadeia, camada a camada</h4>
+        <pre><code><span class="kw">forward</span>   X ─Dense₁─► Z₁ ─ReLU─► H₁ ─Dense₂─► Z₂ ─ReLU─► H₂ ─Dense₃─► logits ─softmax─► p
+<span class="kw">backward</span>  dlogits = (p − y)/B
+          Dense₃: dW₃ = H₂ᵀ·dlogits   db₃ = Σ_b dlogits   dH₂ = dlogits·W₃ᵀ
+          ReLU:   dZ₂ = dH₂ ⊙ 1[Z₂ &gt; 0]
+          Dense₂: dW₂ = H₁ᵀ·dZ₂       db₂ = Σ_b dZ₂       dH₁ = dZ₂·W₂ᵀ
+          ReLU:   dZ₁ = dH₁ ⊙ 1[Z₁ &gt; 0]
+          Dense₁: dW₁ = Xᵀ·dZ₁         db₁ = Σ_b dZ₁       <span class="cm">(dX não é calculado: ninguém usa)</span></code></pre>
+        <p>Cada <code>Dense</code> guarda a sua entrada no <code>forward_train</code>, porque o backward precisa dela para <code>dW = Xᵀ·dY</code>. Os testes comparam esses gradientes analíticos com <strong>diferenças finitas</strong> para Dense, ReLU, a perda e o modelo inteiro.</p>
+      </div></div>
+      <div id="f-adam" class="tab-panel"><div class="card">
+        <h4>Adam com weight decay desacoplado (core/adam.rs)</h4>
+<pre><code>m ← β₁·m + (1−β₁)·g            v ← β₂·v + (1−β₂)·g²
+m̂ = m / (1−β₁ᵗ)                v̂ = v / (1−β₂ᵗ)          <span class="cm">// correção de viés</span>
+w ← w − lr · m̂ / (√v̂ + ε) − lr·λ·w                       <span class="cm">// λ = 1e-4, não aplicado aos biases</span></code></pre>
+        <p>β₁ = 0,9, β₂ = 0,999, ε = 1e-8, lr = 1e-3 × 0,95<sup>época</sup>. O <code>m</code> é o "momento" (a direção média) e o <code>v</code> é a escala do gradiente por parâmetro. Na prática, cada peso ganha o seu próprio passo de aprendizado.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 07 PARÂMETROS ============ -->
+  <section id="parametros" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">07</span>
+      <h2 class="sec-title">Anatomia dos 108.931 parâmetros</h2>
+      <p class="sec-desc">Contagem camada por camada (pesos + biases), a mesma de <code>model.json</code> → <code>"parameters": 108931</code>.</p>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="num" data-count="784">0</div><div class="lbl">entradas (28×28)</div></div>
+      <div class="stat"><div class="num" data-count="128">0</div><div class="lbl">oculta 1</div></div>
+      <div class="stat"><div class="num" data-count="64">0</div><div class="lbl">oculta 2</div></div>
+      <div class="stat"><div class="num" data-count="3">0</div><div class="lbl">saídas</div></div>
+    </div>
+    <div class="card">
+      <h4>Contagem passo a passo</h4>
+<pre><code><span class="kw">Dense 784→128</span>   784 × 128 + 128   = 100.352 + 128 = <span class="tok">100.480</span>
+<span class="kw">Dense 128→64</span>    128 × 64  + 64    =   8.192 + 64  = <span class="tok">  8.256</span>
+<span class="kw">Dense 64→3</span>       64 × 3   + 3     =     192 + 3   = <span class="tok">    195</span>
+ReLU, softmax   sem parâmetros                  =       0
+--------------------------------------------------------------
+<span class="kw">TOTAL</span>                                           = <span class="tok">108.931 ✓</span></code></pre>
+      <div class="param-bar" aria-label="Proporção de parâmetros por camada">
+        <div style="flex:100480; background:var(--accent)">Dense₁ · 92,24%</div>
+        <div style="flex:8256; background:var(--accent-2)" title="Dense₂ · 7,58%">7,6%</div>
+        <div style="flex:600; background:var(--c-triangle)" title="Dense₃ · 0,18%"></div>
+      </div>
+      <p class="hint">A primeira camada concentra 92% dos parâmetros, porque cada um dos 784 pixels conecta-se a 128 neurônios. A saída tem só 195. O arquivo <code>model.json</code> tem ~1,3 MB de JSON legível.</p>
+    </div>
+    <div class="callout blue">
+      <span class="t">Por que tão pequeno?</span>
+      A entrada é uma imagem de traço fino, com só 3 classes. ~109 mil parâmetros bastam para 100% nas formas completas. Um forward custa <strong>bem menos de 1 ms</strong> de CPU, o que deixa folga para palpites a cada 120 ms.
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 08 TREINO ============ -->
+  <section id="treino" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">08</span>
+      <h2 class="sec-title">Treinamento: 28 épocas em 8,3 segundos</h2>
+      <p class="sec-desc">Mini-batches de 64, Adam, learning rate decaindo 5% por época e <a class="gl" href="#g-early">early stopping</a> pela perda de validação. Os números abaixo são os do <code>models/training_log.csv</code> real.</p>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>O ciclo (training/trainer.rs)</h4>
+<pre><code><span class="kw">para</span> época em 1..=40:
+    embaralha (PRNG com seed)
+    aumenta + re-rasteriza (80% das amostras)
+    <span class="kw">para</span> cada batch de 64:
+        logits = model.forward_train(X)
+        (loss, dlogits) = softmax_cross_entropy
+        model.backward(dlogits)
+        adam.step(...)            <span class="cm"># 108.931 pesos</span>
+    val_loss &lt; melhor? → guarda checkpoint
+    senão, 6 épocas sem melhora? → <span class="tok">para</span>
+    lr ← lr × 0,95
+restaura o <span class="tok">melhor</span> checkpoint</code></pre>
+      </div>
+      <div class="card">
+        <h4>Hiperparâmetros (metrics.json)</h4>
+        <table style="margin:0">
+          <tr><td>Init</td><td class="mono">he_normal</td></tr>
+          <tr><td>Otimizador</td><td class="mono">adam · wd 1e-4</td></tr>
+          <tr><td>LR</td><td class="mono">1e-3 · ×0,95/época</td></tr>
+          <tr><td>Batch</td><td class="mono">64</td></tr>
+          <tr><td>Épocas</td><td class="mono">máx 40 · paciência 6</td></tr>
+          <tr><td>Rodou / melhor</td><td class="mono">28 / época 22</td></tr>
+          <tr><td>Tempo</td><td class="mono">8,32 s (release, 1 thread)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Curva de aprendizado (training_log.csv)</div>
+      <div class="tabs" style="margin-top:0">
+        <button class="btn sm primary" data-chart="loss">perda</button>
+        <button class="btn sm" data-chart="acc">acurácia</button>
+      </div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>treino (dados aumentados)</span><span><i style="background:var(--accent-3)"></i>validação</span><span><i style="background:var(--good)"></i>melhor época (22)</span></div>
+      <svg id="train-chart" class="chart" viewBox="0 0 860 300" role="img" aria-label="Curva de aprendizado"></svg>
+      <div class="readout" id="train-out">Passe o mouse no gráfico.</div>
+    </div>
+
+    <div class="callout amber">
+      <span class="t">Por que o treino fica abaixo da validação?</span>
+      As métricas de treino por época são medidas sobre os dados <strong>aumentados</strong> (girados, cisalhados e re-truncados), que são mais difíceis que os originais. Medida nos dados originais, a acurácia final de treino é <strong>97,68%</strong>, acima da validação (96,85%), como esperado.
+    </div>
+
+    <div class="card accent-edge">
+      <h4>Reprodutibilidade byte a byte</h4>
+      <p>Todo o acaso vem de um <a class="gl" href="#g-seed">PCG32</a> escrito à mão, com seeds derivadas de <code>--seed</code>: geração, aumento, embaralhamento (stream 11) e inicialização. O treino é single-thread em <code>f32</code>. A mesma seed produz <code>model.json</code> e <code>training_log.csv</code> <strong>idênticos byte a byte</strong>, e <code>crates/shape-ml/tests/determinism.rs</code> verifica isso.</p>
+<pre><code>cargo run -p shape-ml --release -- train    --data data/ --seed 42 --out models/
+cargo run -p shape-ml --release -- evaluate --model models/model.json --data data/test.json</code></pre>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 09 RESULTADOS ============ -->
+  <section id="resultados" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">09</span>
+      <h2 class="sec-title">Resultados &amp; matriz de confusão</h2>
+      <p class="sec-desc">Teste com 2.000 desenhos nunca vistos (seed 42), dos quais 613 completos. Fonte: <code>models/metrics.json</code>.</p>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="num">97,68%</div><div class="lbl">treino</div></div>
+      <div class="stat"><div class="num">96,85%</div><div class="lbl">validação</div></div>
+      <div class="stat"><div class="num">96,40%</div><div class="lbl">teste (loss 0,0878)</div></div>
+      <div class="stat"><div class="num">100%</div><div class="lbl">formas completas</div></div>
+    </div>
+
+    <div class="row">
+      <div class="widget" style="flex:1 1 420px">
+        <div class="wt">Matriz de confusão · clique numa célula</div>
+        <div class="cm-grid" id="cm-grid"></div>
+        <p class="hint" id="cm-out" style="font-size:13px">Linhas = classe real, colunas = previsão.</p>
+      </div>
+      <div class="widget" style="flex:1 1 360px">
+        <div class="wt">Acurácia por fração desenhada</div>
+        <div class="bars" id="bc-bars"></div>
+        <table style="margin-top:14px">
+          <tr><th>Classe</th><th>Precisão</th><th>Recall</th><th>F1</th></tr>
+          <tr><td>círculo</td><td class="num">0,9940</td><td class="num">0,9985</td><td class="num">0,9963</td></tr>
+          <tr><td>quadrado</td><td class="num">0,9474</td><td class="num">0,9445</td><td class="num">0,9459</td></tr>
+          <tr><td>triângulo</td><td class="num">0,9504</td><td class="num">0,9489</td><td class="num">0,9497</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Palpite precoce · quão cedo o modelo acerta?</div>
+      <p style="margin-top:0">Cada forma completa do teste é "redesenhada" em passos de 5%, com um palpite por passo, como a UI faz. A curva mostra a acurácia em cada fração. O <strong>palpite estável</strong> é a menor fração a partir da qual o palpite fica correto e <em>não muda mais</em>: em média <strong>21%</strong> do traço (mediana 15%). Por classe: círculo 16%, triângulo 19%, quadrado 27%. Nenhuma das 613 formas ficou sem palpite estável.</p>
+      <svg id="eg-chart" class="chart" viewBox="0 0 860 260" role="img" aria-label="Acurácia por fração desenhada"></svg>
+    </div>
+
+    <div class="callout red">
+      <span class="t">Onde ele erra</span>
+      67 dos 72 erros do teste são <strong>quadrado ↔ triângulo</strong>, quase todos em desenhos muito parciais. O começo de um quadrado e o de um triângulo costumam ser a mesma coisa: uma reta ou um "L". Com 10% do traço a acurácia (43%) fica perto do acaso (33%), como esperado. O treino nunca viu menos de 20%.
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 10 INFERÊNCIA ============ -->
+  <section id="inferencia" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">10</span>
+      <h2 class="sec-title">Inferência em tempo real: throttle, abort, latência</h2>
+      <p class="sec-desc">A mão gera dezenas de pontos por segundo. Mandar um POST por ponto inundaria o servidor, e esperar o fim do desenho tiraria a graça. A solução é um <a class="gl" href="#g-throttle">throttle</a> <em>leading + trailing</em> de 120 ms mais o cancelamento de requisições obsoletas.</p>
+    </div>
+
+    <div class="widget">
+      <div class="wt">Simulador · 700 ms desenhando, depois a pinça abre</div>
+      <label class="sl" for="lat">latência da rede (ida e volta) = <span id="lat-v">40</span> ms</label>
+      <input type="range" id="lat" min="2" max="400" value="40">
+      <svg id="thr-chart" class="chart" viewBox="0 0 860 210" role="img" aria-label="Linha do tempo do throttle"></svg>
+      <div class="legend"><span><i style="background:var(--ink-faint)"></i>ponto novo (a cada 16 ms)</span><span><i style="background:var(--good)"></i>requisição respondida</span><span><i style="background:var(--bad)"></i>abortada (substituída)</span><span><i style="background:var(--accent)"></i>palpite final</span></div>
+      <div class="readout" id="thr-out"></div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="card"><h4>Throttle 120 ms</h4><p>O primeiro ponto dispara <strong>na hora</strong> (leading). Os pontos que chegam durante a janela são agrupados, e o <strong>último</strong> é enviado quando ela fecha (trailing). Ao terminar o traço, o pendente é cancelado e sai um palpite final imediato.</p></div>
+      <div class="card"><h4>Abort + sequência</h4><p>Cada envio aborta o anterior (<code>AbortController</code>) e ganha um número de sequência. Respostas antigas são ignoradas, mesmo que o abort falhe. Assim, uma resposta lenta nunca sobrescreve um palpite mais novo.</p></div>
+      <div class="card"><h4>Latência</h4><p>O servidor mede pré-processamento + forward (<code>latency_ms</code>, 3 casas), e o navegador mede a ida e volta. Os dois aparecem no painel. Em localhost domina o HTTP; num servidor remoto, a rede.</p></div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 11 BACKEND ============ -->
+  <section id="backend" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">11</span>
+      <h2 class="sec-title">Laravel for Rust: rotas, Valid&lt;T&gt; e o Classifier</h2>
+      <p class="sec-desc">O backend usa <code>laravel-rust</code> 0.3 (<strong>beta</strong>, sobre Axum + Tokio). Ele faz três coisas: serve a página Inertia, valida os traços e chama <code>shape_ml::classify</code>.</p>
+    </div>
+
+    <table>
+      <tr><th>Rota</th><th>Handler</th><th>O que faz</th></tr>
+      <tr><td class="mono">GET /</td><td class="mono">shape_guesser::show</td><td>Página Inertia <code>ShapeGuesser</code> com a prop <code>model</code> (métricas ou <code>null</code>)</td></tr>
+      <tr><td class="mono">POST /api/predict</td><td class="mono">predictions::store</td><td>Valida → classifica → <code>{label, confidence, probabilities, points, latency_ms}</code></td></tr>
+      <tr><td class="mono">GET /api/model</td><td class="mono">model::show</td><td><code>metrics.json</code> + <code>classes</code> (503 se faltar)</td></tr>
+      <tr><td class="mono">GET /up</td><td class="mono">framework</td><td>Health check</td></tr>
+    </table>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Validação tipada</h4>
+<pre><code><span class="kw">#[laravel::input]</span>
+<span class="kw">pub struct</span> <span class="fn">NewPrediction</span> {
+    <span class="kw">#[validate(required, max_items(64), TotalPoints)]</span>
+    <span class="kw">pub</span> strokes: Vec&lt;Vec&lt;PointInput&gt;&gt;,
+}
+<span class="kw">pub struct</span> <span class="fn">PointInput</span> {
+    <span class="kw">#[validate(required, Coordinate)]</span> <span class="kw">pub</span> x: f64,
+    <span class="kw">#[validate(required, Coordinate)]</span> <span class="kw">pub</span> y: f64,
+}
+<span class="kw">pub async fn</span> <span class="fn">store</span>(classifier: Inject&lt;Classifier&gt;,
+                 Valid(input): Valid&lt;NewPrediction&gt;) -&gt; …</code></pre>
+        <p><code>Coordinate</code> rejeita strings, <code>null</code>, NaN e números que não cabem em <code>f32</code>. <code>TotalPoints</code> limita a soma a 4096. Entrada inválida → <strong>422</strong>, com erros por campo (<code>strokes.0.1.y</code>).</p>
+      </div>
+      <div class="card">
+        <h4>Classifier singleton</h4>
+<pre><code><span class="kw">#[singleton]</span>
+<span class="kw">async fn</span> <span class="fn">classifier</span>(config: Section&lt;ShapeModel&gt;)
+    -&gt; laravel::Result&lt;Classifier&gt; {
+    <span class="kw">let</span> path = base_path.join(&amp;config.path);
+    Ok(spawn_blocking(<span class="kw">move</span> || Classifier::load(&amp;path)).<span class="kw">await</span>?)
+}</code></pre>
+        <p>O modelo é carregado <strong>uma vez</strong>, na primeira requisição que injeta <code>Classifier</code>. O parse do JSON roda fora do runtime. Se faltar <code>model.json</code>, o app sobe mesmo assim e responde <strong>503</strong> <code>model_unavailable</code>. A inferência roda direto no handler, porque custa menos que despachar para o pool de threads.</p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 12 FRONTEND ============ -->
+  <section id="frontend" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">12</span>
+      <h2 class="sec-title">O lado React (Inertia + Tailwind)</h2>
+      <p class="sec-desc">Uma página, <code>ShapeGuesser.tsx</code>, composta por hooks. A lógica pesada fica em <code>lib/</code>, como funções puras sem React, fáceis de testar.</p>
+    </div>
+<pre><code><span class="kw">useHandTracker</span>  ─► cria MediaPipe ou Fake (<span class="tok">?tracker=fake</span>), expõe status
+<span class="kw">useHandInput</span>    ─► frames → HandCursor (pinça + One Euro) → begin/extend/end
+<span class="kw">useBoard</span>        ─► BoardModel: traços, traço atual, dono (pointer | hand), undo/clear
+<span class="kw">usePrediction</span>   ─► throttle(120) + Predictor (abort + seq) → estado do palpite
+<span class="kw">useKeyboardShortcuts</span> ─► C/Esc limpa · Z desfaz
+<span class="kw">components</span>      ─► BoardCanvas · PredictionPanel · ProbabilityBars · ModelCard · TrackerStatus · PinchIndicator</code></pre>
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>MediaPipe no navegador</h4>
+        <p><code>@mediapipe/tasks-vision</code> 1.4.0, carregado por <code>import()</code> dinâmico (um chunk separado, que nem é baixado no modo fake). <code>runningMode: 'VIDEO'</code>, 1 mão, GPU com fallback para CPU. O WASM e o modelo <code>hand_landmarker.task</code> vêm de CDN. Sem câmera ou offline, o status vira <em>sem câmera</em> ou <em>erro</em>, e a lousa continua funcionando com mouse/toque.</p>
+      </div>
+      <div class="card">
+        <h4>Costura de teste: <code>?tracker=fake</code></h4>
+        <p>Troca a câmera por <code>window.__fakeHand.emit(landmarks)</code>. Os 21 pontos sintéticos passam pelo <strong>mesmo</strong> pipeline (pinça, One Euro, lousa, predição). É assim que o E2E desenha um círculo "com a mão" sem webcam. Os <code>data-testid</code> são estáveis: <code>prediction-label</code>, <code>prob-circle</code> etc.</p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 13 QUALIDADE ============ -->
+  <section id="qualidade" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">13</span>
+      <h2 class="sec-title">Qualidade: testes, cobertura, E2E</h2>
+      <p class="sec-desc">Cobertura mínima de 90% em cada camada, verificada no CI (<code>.github/workflows/ci.yml</code>). Os números abaixo foram medidos com os comandos da tabela.</p>
+    </div>
+    <table>
+      <tr><th>Camada</th><th>Comando</th><th>Testes</th><th>Linhas</th></tr>
+      <tr><td>ML (<code>shape-ml</code>)</td><td class="mono">cargo llvm-cov -p shape-ml --summary-only</td><td class="num">64</td><td class="num"><b>99,04%</b></td></tr>
+      <tr><td>Backend</td><td class="mono">cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only</td><td class="num">26</td><td class="num"><b>95,65%</b></td></tr>
+      <tr><td>Frontend</td><td class="mono">npm run test:coverage</td><td class="num">84</td><td class="num"><b>99,31%</b></td></tr>
+      <tr><td>E2E</td><td class="mono">npm run test:e2e</td><td colspan="2">Playwright (Chromium) em <code>e2e/</code>, contra o app real</td></tr>
+    </table>
+    <div class="grid grid-3">
+      <div class="card"><h4>ML</h4><p>Gradient check (Dense, ReLU, CE, modelo inteiro), Adam convergindo, invariâncias do <code>rasterize</code>, gerador, early stopping, determinismo byte a byte, CLI.</p></div>
+      <div class="card"><h4>Backend</h4><p><code>#[laravel::test]</code>: caminho feliz, cada regra de 422, limites inclusivos (64 traços / 4096 pontos), 503 sem modelo ou sem métricas, página Inertia.</p></div>
+      <div class="card"><h4>Frontend</h4><p>Lógica pura, hooks, componentes, MediaPipe mockado (GPU→CPU, câmera negada, offline) e a página inteira com tracker falso e <code>fetch</code> mockado.</p></div>
+    </div>
+    <p class="hint">Também no CI: <code>cargo fmt --check</code>, <code>cargo clippy -D warnings</code>, <code>npm run types:check</code> e <code>npm run check</code>. Se a cobertura Rust aparecer em ~72%, rode antes <code>cargo llvm-cov clean --workspace</code>.</p>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 14 DECISÕES ============ -->
+  <section id="decisoes" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">14</span>
+      <h2 class="sec-title">Decisões técnicas (e por quê)</h2>
+    </div>
+    <details class="term" open><summary><span class="tw">01</span>Pré-processamento no Rust, não no navegador<span class="chev">▶</span></summary><div class="term-body"><p>Uma única função rasteriza os traços sintéticos do treino e os traços reais da API. Duas implementações (uma em TS, outra em Rust) acabariam divergindo em algum detalhe de arredondamento ou de margem, e o modelo veria em produção imagens diferentes das do treino. É o <em>training/serving skew</em> descrito por Chip Huyen.</p></div></details>
+    <details class="term"><summary><span class="tw">02</span>Dataset de traços, não de pixels<span class="chev">▶</span></summary><div class="term-body"><p>Com traços dá para truncar o desenho por comprimento de arco, em qualquer fração, gerando exemplos de "desenho pela metade". É exatamente o que a inferência ao vivo vê. Pixels prontos não permitiriam isso.</p></div></details>
+    <details class="term"><summary><span class="tw">03</span>MLP em vez de CNN<span class="chev">▶</span></summary><div class="term-body"><p>A entrada é pequena (28×28), há só 3 classes e os dados são sintéticos. O MLP chega a 100% nas formas completas, treina em ~8 s em Rust puro e tem forward/backward curtos o bastante para escrever, explicar e testar à mão. Uma CNN seria a próxima escolha se os desenhos reais pedirem mais invariância local.</p></div></details>
+    <details class="term"><summary><span class="tw">04</span>Inferência no servidor<span class="chev">▶</span></summary><div class="term-body"><p>O forward custa menos de 1 ms, e o modelo fica num lugar só, carregado uma vez. O custo é uma ida e volta HTTP por palpite, controlada pelo throttle de 120 ms e pelo abort.</p></div></details>
+    <details class="term"><summary><span class="tw">05</span>Histerese na pinça + One Euro no cursor<span class="chev">▶</span></summary><div class="term-body"><p>A razão medida treme alguns centésimos de frame para frame. Com um limiar único, o traço quebraria em pedacinhos (veja a simulação da seção 03). O One Euro tira o tremor sem deixar o cursor "atrasado" quando a mão acelera.</p></div></details>
+    <details class="term"><summary><span class="tw">06</span>PRNG próprio e treino single-thread<span class="chev">▶</span></summary><div class="term-body"><p>Sem crate <code>rand</code> e sem paralelismo: a mesma seed gera os mesmos bytes em qualquer máquina. Isso torna o critério "treino reproduzível" verificável por teste, e não só uma promessa.</p></div></details>
+    <details class="term"><summary><span class="tw">07</span>Aumento de dados em vez de mais dados<span class="chev">▶</span></summary><div class="term-body"><p>No experimento, 12k amostras com aumento on-the-fly (afim + re-truncamento) superaram 36k amostras sem aumento: 96,40% contra 95,90%. Ver <code>crates/shape-ml/README.md</code>.</p></div></details>
+    <details class="term"><summary><span class="tw">08</span>Quadrados só até ±30°<span class="chev">▶</span></summary><div class="term-body"><p>Um quadrado a 45° é um losango. Em vez de ensinar o modelo que losango é quadrado (uma convenção discutível), o losango ficou fora da distribuição, e isso está documentado nas limitações.</p></div></details>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 15 LIMITAÇÕES ============ -->
+  <section id="limitacoes" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">15</span>
+      <h2 class="sec-title">Limitações honestas</h2>
+      <p class="sec-desc">O que este sistema <strong>não</strong> faz bem, e por quê.</p>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><h4>Só dados sintéticos</h4><p>O gerador imita a pinça, mas não foi calibrado com desenhos reais. Em uso real, espere menos que os 96,4% do teste.</p></div>
+      <div class="card"><h4>Ambiguidade em 20–40%</h4><p>Nessa faixa, quadrado e triângulo são a mesma reta ou o mesmo "L" (85,7% de acurácia). Nenhum modelo resolve isso; a confiança deve ser lida nesse contexto.</p></div>
+      <div class="card"><h4>Sem classe "outro"</h4><p>Uma estrela, uma espiral ou uma letra recebem um dos três rótulos, às vezes com confiança alta, porque o softmax sempre soma 1.</p></div>
+      <div class="card"><h4>Losangos (&gt; 30°)</h4><p>Ficam fora da distribuição e podem virar "triângulo".</p></div>
+      <div class="card"><h4>Internet para a câmera</h4><p>O WASM e o modelo do MediaPipe vêm de CDN. Offline, só o mouse/toque funciona.</p></div>
+      <div class="card"><h4>Latência HTTP</h4><p>Desprezível em localhost. Num servidor remoto, a sensação de tempo real depende da rede.</p></div>
+      <div class="card"><h4>Laravel for Rust é beta</h4><p>As APIs da versão 0.3 podem mudar.</p></div>
+      <div class="card"><h4>Uma seed</h4><p>Os números vêm de uma execução (seed 42). A variância entre seeds não foi medida. O MLP também não vê a ordem nem a velocidade dos pontos.</p></div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <!-- ============ 16 GLOSSÁRIO ============ -->
+  <section id="glossario" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">16</span>
+      <h2 class="sec-title">Glossário: clique em cada termo</h2>
+      <p class="sec-desc">Os termos sublinhados com pontilhado ao longo do texto levam para cá.</p>
+    </div>
+    <details class="term" id="g-landmark"><summary><span class="tw">L</span>Landmark<span class="chev">▶</span></summary><div class="term-body"><p>Um ponto-chave da mão estimado pelo MediaPipe: 21 por mão, cada um com <code>x, y</code> normalizados (0–1) e uma profundidade relativa <code>z</code>. O índice 0 é o pulso, 4 a ponta do polegar, 8 a ponta do indicador e 9 a base do dedo médio.</p></div></details>
+    <details class="term" id="g-hyst"><summary><span class="tw">H</span>Histerese<span class="chev">▶</span></summary><div class="term-body"><p>Usar dois limiares, um para ligar e outro para desligar, para que ruído perto de um limiar único não fique alternando o estado. Aqui: fecha &lt; 0,35, abre &gt; 0,50.</p></div></details>
+    <details class="term" id="g-mlp"><summary><span class="tw">M</span>MLP (Multilayer Perceptron)<span class="chev">▶</span></summary><div class="term-body"><p>Uma rede de camadas densas empilhadas, com ativações não-lineares entre elas. Aqui: 784→128→64→3, com ReLU e softmax na saída.</p></div></details>
+    <details class="term" id="g-softmax"><summary><span class="tw">S</span>Softmax &amp; entropia cruzada<span class="chev">▶</span></summary><div class="term-body"><p>O softmax transforma logits em probabilidades que somam 1. A entropia cruzada mede <code>−ln p(classe correta)</code>: vale 0 se a rede tem certeza e acerta, e cresce sem limite se ela tem certeza e erra. Juntos, o gradiente fica simplesmente <code>p − y</code>.</p></div></details>
+    <details class="term" id="g-backprop"><summary><span class="tw">B</span>Backpropagation<span class="chev">▶</span></summary><div class="term-body"><p>A regra da cadeia aplicada de trás para frente: da perda até cada peso, camada por camada, reaproveitando os valores guardados no forward.</p></div></details>
+    <details class="term" id="g-gradcheck"><summary><span class="tw">G</span>Gradient check<span class="chev">▶</span></summary><div class="term-body"><p>O teste compara o gradiente analítico (backprop) com o numérico, <code>(f(w+h) − f(w−h)) / 2h</code>. Se batem, o backward está certo.</p></div></details>
+    <details class="term" id="g-adam"><summary><span class="tw">A</span>Adam<span class="chev">▶</span></summary><div class="term-body"><p>Um otimizador que mantém médias móveis do gradiente (m) e do gradiente ao quadrado (v), com correção de viés, dando a cada parâmetro um passo adaptado. Aqui com weight decay desacoplado (estilo AdamW).</p></div></details>
+    <details class="term" id="g-he"><summary><span class="tw">I</span>Inicialização He<span class="chev">▶</span></summary><div class="term-body"><p>Pesos sorteados de <code>N(0, 2/fan_in)</code>. Isso mantém a variância das ativações estável ao passar por camadas ReLU, que zeram metade dos valores.</p></div></details>
+    <details class="term" id="g-early"><summary><span class="tw">E</span>Early stopping<span class="chev">▶</span></summary><div class="term-body"><p>Parar o treino quando a perda de validação não melhora há N épocas (paciência 6) e restaurar o melhor checkpoint. Aqui: o melhor foi a época 22, e o treino parou na 28.</p></div></details>
+    <details class="term" id="g-seed"><summary><span class="tw">P</span>PCG32 / SplitMix64 / seed<span class="chev">▶</span></summary><div class="term-body"><p>O PCG32 é um gerador pseudoaleatório pequeno e determinístico, e o SplitMix64 "embaralha" uma seed base em seeds independentes por fluxo (split, embaralhamento, aumento). Mesma seed, mesma sequência, em qualquer máquina.</p></div></details>
+    <details class="term" id="g-skew"><summary><span class="tw">T</span>Training/serving skew<span class="chev">▶</span></summary><div class="term-body"><p>Quando os dados que o modelo vê em produção são processados de forma diferente dos de treino. É um dos bugs mais comuns e silenciosos em sistemas de ML. Evitado aqui com uma única função de pré-processamento.</p></div></details>
+    <details class="term" id="g-throttle"><summary><span class="tw">R</span>Throttle (leading + trailing)<span class="chev">▶</span></summary><div class="term-body"><p>Limita uma função a no máximo uma execução por janela (120 ms): a primeira chamada executa já, e a última da janela executa no fim. É diferente do <em>debounce</em>, que esperaria você parar de desenhar.</p></div></details>
+    <details class="term" id="g-completion"><summary><span class="tw">C</span>Completion<span class="chev">▶</span></summary><div class="term-body"><p>A fração do comprimento total do traço que foi desenhada (0,2–1,0 no dataset). É a base das métricas "por faixa de completude" e do palpite precoce.</p></div></details>
+  </section>
+</div>
+
+<footer>
+  <div class="big">Shape Guesser · do zero, sem caixa-preta</div>
+  Capstone M5 · Pós-graduação em Engenharia de IA · Machine Learning do zero<br>
+  Números: <code>models/metrics.json</code>, <code>models/training_log.csv</code>, <code>data/manifest.json</code> (seed 42).
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const fmtPct = (v, d = 1) => (v * 100).toFixed(d).replace('.', ',') + '%';
+  const CLASS_COLORS = ['#1c7ed6', '#d9480f', '#7048e8'];
+  const CLASS_NAMES = ['círculo', 'quadrado', 'triângulo'];
+  function svgEl(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ---------- Reveal on scroll ---------- */
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.05 });
+  $$('.reveal').forEach(el => io.observe(el));
+
+  /* ---------- Animated counters ---------- */
+  function animateCount(el) {
+    const target = parseInt(el.dataset.count, 10);
+    const div = parseFloat(el.dataset.div || '1');
+    const suffix = el.dataset.suffix || '';
+    const dur = 1400, start = performance.now();
+    function tick(now) {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const v = (target * eased) / div;
+      el.textContent = (div > 1 ? v.toFixed(2).replace('.', ',') : Math.round(v).toLocaleString('pt-BR')) + suffix;
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  const cio = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { animateCount(e.target); cio.unobserve(e.target); } });
+  }, { threshold: 0.5 });
+  $$('.stat .num[data-count]').forEach(el => cio.observe(el));
+
+  /* ---------- Tabs (scoped to the next .tab-group) ---------- */
+  $$('.tabs').forEach(tabs => {
+    const group = tabs.nextElementSibling;
+    if (!group || !group.classList.contains('tab-group')) return;
+    $$('.tab-btn', tabs).forEach(btn => btn.addEventListener('click', () => {
+      $$('.tab-btn', tabs).forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      $$(':scope > .tab-panel', group).forEach(p => p.classList.remove('active'));
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    }));
+  });
+
+  /* ---------- Glossary links ---------- */
+  $$('a.gl').forEach(a => a.addEventListener('click', (ev) => {
+    const t = document.querySelector(a.getAttribute('href'));
+    if (!t) return;
+    ev.preventDefault();
+    t.open = true;
+    t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+  }));
+
+  /* ---------- TOC highlight ---------- */
+  const tocLinks = $$('.toc-card a');
+  const sio = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) tocLinks.forEach(a => a.classList.toggle('cur', a.getAttribute('href') === '#' + e.target.id));
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  $$('section[id]').forEach(s => sio.observe(s));
+
+  /* =====================================================
+     02 · FLOW
+     ===================================================== */
+  const STAGES = [
+    { ic: '◉', lb: 'Webcam', ds: 'getUserMedia', file: 'resources/js/tracking/mediapipe-tracker.ts',
+      body: '<p><code>getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } })</code> alimenta um <code>&lt;video&gt;</code>. O canvas da esquerda desenha o frame <strong>espelhado</strong> (visão de selfie), o esqueleto da mão e a área ativa tracejada.</p>' },
+    { ic: '∴', lb: 'Landmarks', ds: 'MediaPipe', file: 'resources/js/tracking/mediapipe-tracker.ts',
+      body: '<p>O <strong>HandLandmarker</strong> (<code>runningMode: VIDEO</code>, 1 mão, GPU→CPU) devolve 21 pontos normalizados (0–1) por frame. <strong>Ele não classifica formas</strong>: só localiza a mão.</p>' },
+    { ic: '⌁', lb: 'Pinça', ds: 'histerese', file: 'resources/js/lib/pinch.ts',
+      body: '<p><code>ratio = d(4,8) / d(0,9)</code>. Fecha quando <code>ratio &lt; 0,35</code> e só abre quando <code>ratio &gt; 0,50</code>. Entre os dois limiares, mantém o estado. Veja a <a href="#pinca">seção 03</a>.</p>' },
+    { ic: '✛', lb: 'Cursor', ds: 'One Euro', file: 'resources/js/lib/hand-cursor.ts',
+      body: '<p>O cursor é o ponto médio entre 4 e 8, espelhado. A área ativa (margem de 10%) é mapeada para 640×480 e suavizada pelo filtro One Euro (<code>minCutoff 1,2 Hz, beta 15</code>).</p>' },
+    { ic: '✎', lb: 'Lousa', ds: 'traços', file: 'resources/js/lib/board-model.ts',
+      body: '<p>Com a pinça fechada, o traço começa ou cresce (pontos a ≥ 1,5 px do anterior). Com ela aberta, o traço termina. Se a mão some por mais de 200 ms, o traço também termina. Resultado: <code>[[{x,y}…]…]</code>.</p>' },
+    { ic: '⇢', lb: 'POST', ds: 'throttle 120 ms', file: 'resources/js/hooks/usePrediction.ts',
+      body: '<p>Throttle leading + trailing de 120 ms. Cada envio aborta o anterior e leva um número de sequência. O payload tem ≤ 64 traços e ≤ 4096 pontos. Veja a <a href="#inferencia">seção 10</a>.</p>' },
+    { ic: '✓', lb: 'Valid<T>', ds: 'Laravel for Rust', file: 'src/http/handlers/predictions.rs',
+      body: '<p><code>Valid&lt;NewPrediction&gt;</code>: 1–64 traços, ≤ 4096 pontos, x/y numéricos finitos. Inválido → <strong>422</strong>. Válido → <code>Classifier</code> (singleton) → <code>shape_ml::classify</code>.</p>' },
+    { ic: '▦', lb: '28×28', ds: 'rasterize', file: 'crates/shape-ml/src/preprocess.rs',
+      body: '<p>bbox → escala pelo maior lado → centraliza (margem de 3 px) → pincel suave. <strong>A mesma função do treino.</strong> Experimente na <a href="#preprocess">seção 04</a>.</p>' },
+    { ic: 'Σ', lb: 'MLP', ds: '784·128·64·3', file: 'crates/shape-ml/src/model.rs',
+      body: '<p>Dense 784→128 → ReLU → Dense 128→64 → ReLU → Dense 64→3. São 108.931 parâmetros e menos de 1 ms por forward.</p>' },
+    { ic: '%', lb: 'Softmax', ds: 'probabilidades', file: 'crates/shape-ml/src/core/softmax.rs',
+      body: '<p>Os logits viram probabilidades que somam 1. O rótulo é o argmax; a confiança é o maior p. A resposta é <code>{label, confidence, probabilities, points, latency_ms}</code>.</p>' },
+    { ic: '▮', lb: 'UI', ds: 'palpite + barras', file: 'resources/js/components/PredictionPanel.tsx',
+      body: '<p>Rótulo em pt-BR, confiança, barras por classe e latências (ida e volta e modelo). Respostas de sequência antiga são descartadas. O leitor de tela só ouve o <strong>palpite final</strong> (<code>aria-live</code>).</p>' },
+  ];
+  const flowStages = $('#flow-stages'), flowDetail = $('#flow-detail');
+  let flowIdx = 0, flowTimer = null;
+  STAGES.forEach((s, i) => {
+    if (i) { const a = document.createElement('div'); a.className = 'pipe-arr'; a.textContent = '→'; flowStages.appendChild(a); }
+    const b = document.createElement('button');
+    b.className = 'pipe-stage'; b.type = 'button';
+    b.innerHTML = `<span class="ds" style="margin:0 0 2px">${String(i + 1).padStart(2, '0')}</span><span class="ic">${s.ic}</span><span class="lb"></span><span class="ds">${s.ds}</span>`;
+    b.querySelector('.lb').textContent = s.lb;
+    b.addEventListener('click', () => { stopFlow(); showStage(i); });
+    flowStages.appendChild(b);
+  });
+  function showStage(i) {
+    flowIdx = (i + STAGES.length) % STAGES.length;
+    $$('.pipe-stage', flowStages).forEach((b, j) => b.classList.toggle('on', j === flowIdx));
+    const s = STAGES[flowIdx];
+    flowDetail.innerHTML = `<h4>${String(flowIdx + 1).padStart(2, '0')} · ${s.lb.replace('<', '&lt;').replace('>', '&gt;')}</h4>${s.body}<p class="hint">arquivo: <code>${s.file}</code></p>`;
+  }
+  function stopFlow() { if (flowTimer) { clearInterval(flowTimer); flowTimer = null; $('#flow-play').textContent = '▶ animar'; } }
+  $('#flow-play').addEventListener('click', () => {
+    if (flowTimer) { stopFlow(); return; }
+    $('#flow-play').textContent = '■ parar';
+    showStage(flowIdx + 1);
+    flowTimer = setInterval(() => showStage(flowIdx + 1), 1800);
+  });
+  $('#flow-prev').addEventListener('click', () => { stopFlow(); showStage(flowIdx - 1); });
+  $('#flow-next').addEventListener('click', () => { stopFlow(); showStage(flowIdx + 1); });
+  showStage(0);
+
+  /* =====================================================
+     03 · PINCH (same logic as resources/js/lib/pinch.ts)
+     ===================================================== */
+  const PINCH_CLOSE = 0.35, PINCH_OPEN = 0.5;
+  class PinchDetector {
+    constructor(close = PINCH_CLOSE, open = PINCH_OPEN) { this.close = close; this.open = open; this.closed = false; }
+    update(ratio) {
+      if (ratio === null) this.closed = false;
+      else if (this.closed) this.closed = ratio <= this.open;
+      else this.closed = ratio < this.close;
+      return this.closed;
+    }
+  }
+  const handSvg = $('#hand-svg');
+  const det = new PinchDetector();
+  const W0 = { x: 150, y: 250 }, M9 = { x: 150, y: 150 }; // palm = 100 px
+  function drawHand(ratio, closed) {
+    handSvg.innerHTML = '';
+    const d = ratio * 100;
+    const C = { x: 170, y: 74 };
+    const ang = -0.65; // direction thumb→index
+    const T4 = { x: C.x - Math.cos(ang) * d / 2, y: C.y - Math.sin(ang) * d / 2 };
+    const I8 = { x: C.x + Math.cos(ang) * d / 2, y: C.y + Math.sin(ang) * d / 2 };
+    const ink = '#57534b';
+    const line = (a, b, extra = {}) => svgEl('line', Object.assign({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: ink, 'stroke-width': 3, 'stroke-linecap': 'round' }, extra), handSvg);
+    // palm outline + other fingers (decorative)
+    const thumbBase = { x: 100, y: 200 }, indexBase = { x: 128, y: 150 };
+    line(W0, thumbBase); line(thumbBase, { x: (thumbBase.x + T4.x) / 2 - 8, y: (thumbBase.y + T4.y) / 2 + 6 }); line({ x: (thumbBase.x + T4.x) / 2 - 8, y: (thumbBase.y + T4.y) / 2 + 6 }, T4);
+    line(W0, indexBase); line(indexBase, { x: (indexBase.x + I8.x) / 2 - 4, y: (indexBase.y + I8.y) / 2 + 2 }); line({ x: (indexBase.x + I8.x) / 2 - 4, y: (indexBase.y + I8.y) / 2 + 2 }, I8);
+    line(W0, M9); line(M9, { x: 168, y: 92 }, { stroke: '#b9ae94' });
+    line(W0, { x: 178, y: 160 }); line({ x: 178, y: 160 }, { x: 196, y: 104 }, { stroke: '#b9ae94' });
+    line(W0, { x: 200, y: 175 }); line({ x: 200, y: 175 }, { x: 226, y: 128 }, { stroke: '#b9ae94' });
+    // measurement lines
+    svgEl('line', { x1: W0.x - 22, y1: W0.y, x2: M9.x - 22, y2: M9.y, stroke: '#1c7ed6', 'stroke-width': 2, 'stroke-dasharray': '4 3' }, handSvg);
+    const t1 = svgEl('text', { x: W0.x - 30, y: 205, 'text-anchor': 'end', fill: '#1c7ed6', 'font-size': 12, 'font-family': 'monospace' }, handSvg); t1.textContent = 'd(0,9)';
+    svgEl('line', { x1: T4.x, y1: T4.y, x2: I8.x, y2: I8.y, stroke: '#d9480f', 'stroke-width': 2, 'stroke-dasharray': '4 3' }, handSvg);
+    const t2 = svgEl('text', { x: C.x + 30, y: C.y - 22, fill: '#d9480f', 'font-size': 12, 'font-family': 'monospace' }, handSvg); t2.textContent = 'd(4,8)';
+    // landmarks
+    [[W0, '0'], [M9, '9'], [T4, '4'], [I8, '8']].forEach(([p, n]) => {
+      svgEl('circle', { cx: p.x, cy: p.y, r: 8, fill: '#fffdf7', stroke: '#1f1d1a', 'stroke-width': 2 }, handSvg);
+      const t = svgEl('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, 'font-family': 'monospace', fill: '#1f1d1a' }, handSvg); t.textContent = n;
+    });
+    // cursor
+    svgEl('circle', { cx: C.x, cy: C.y, r: 5, fill: closed ? '#15803d' : '#1c7ed6' }, handSvg);
+    const ct = svgEl('text', { x: 14, y: 22, 'font-size': 12, 'font-family': 'monospace', fill: closed ? '#15803d' : '#1c7ed6', 'font-weight': 700 }, handSvg);
+    ct.textContent = closed ? '● desenhando' : '○ caneta levantada';
+  }
+  function onPinch() {
+    const r = parseFloat($('#pinch-slider').value);
+    const closed = det.update(r);
+    $('#pinch-val').textContent = r.toFixed(2);
+    $('#pinch-needle').style.left = (r * 100) + '%';
+    const chip = $('#pinch-state');
+    chip.textContent = closed ? 'FECHADA' : 'ABERTA';
+    chip.className = 'state-chip ' + (closed ? 'closed' : 'open');
+    const inBand = r >= PINCH_CLOSE && r <= PINCH_OPEN;
+    $('#pinch-explain').innerHTML = inBand
+      ? `Zona de histerese (0,35–0,50): o estado <b>${closed ? 'fechada' : 'aberta'}</b> foi <b>mantido</b> do passo anterior.`
+      : (closed ? 'Abaixo de 0,35: a pinça <b>fecha</b> e o traço começa ou continua.' : 'Acima de 0,50: a pinça <b>abre</b> e o traço termina.');
+    drawHand(r, closed);
+  }
+  $('#pinch-slider').addEventListener('input', onPinch);
+  onPinch();
+
+  // Hysteresis vs single threshold simulation
+  const hc = $('#hyst-canvas'), hctx = hc.getContext('2d');
+  function runHyst() {
+    const N = 300, xs = [];
+    let noiseState = 0;
+    for (let i = 0; i < N; i++) {
+      const c = Math.cos((i / N) * Math.PI * 2);
+      const base = 0.425 + 0.4 * c * c * c;            // demora perto do limiar, como uma pinça hesitante
+      noiseState = 0.5 * noiseState + (Math.random() * 2 - 1) * 0.045; // tremor com memória curta
+      xs.push(Math.max(0.12, Math.min(0.93, base + noiseState)));
+    }
+    const hyst = new PinchDetector(), single = new PinchDetector(0.425, 0.425);
+    const sh = [], ss = [];
+    xs.forEach(r => { sh.push(hyst.update(r)); ss.push(single.update(r)); });
+    const toggles = a => a.reduce((n, v, i) => n + (i && v !== a[i - 1] ? 1 : 0), 0);
+    const W = hc.width, H = hc.height, top = 8, plotH = 128;
+    const y = r => top + (1 - (r - 0.1) / 0.85) * plotH;
+    const x = i => 40 + (i / (N - 1)) * (W - 50);
+    hctx.clearRect(0, 0, W, H);
+    hctx.font = '11px monospace';
+    // band
+    hctx.fillStyle = 'rgba(217,119,6,.12)'; hctx.fillRect(40, y(0.5), W - 50, y(0.35) - y(0.5));
+    [[0.35, '#15803d', '0,35'], [0.5, '#1c7ed6', '0,50'], [0.425, '#8a857a', '0,425']].forEach(([v, c, t]) => {
+      hctx.strokeStyle = c; hctx.setLineDash(v === 0.425 ? [3, 4] : [6, 3]); hctx.beginPath(); hctx.moveTo(40, y(v)); hctx.lineTo(W - 10, y(v)); hctx.stroke();
+      hctx.fillStyle = c; hctx.textAlign = v === 0.425 ? 'right' : 'left'; hctx.fillText(t, v === 0.425 ? W - 2 : 2, y(v) + (v === 0.425 ? -3 : 4)); hctx.textAlign = 'left';
+    });
+    hctx.setLineDash([]);
+    hctx.strokeStyle = '#1f1d1a'; hctx.lineWidth = 1.5; hctx.beginPath();
+    xs.forEach((r, i) => i ? hctx.lineTo(x(i), y(r)) : hctx.moveTo(x(i), y(r))); hctx.stroke(); hctx.lineWidth = 1;
+    const strip = (arr, yy, label) => {
+      hctx.fillStyle = '#57534b'; hctx.fillText(label, 40, yy - 4);
+      arr.forEach((v, i) => { hctx.fillStyle = v ? '#15803d' : '#e9e3d4'; hctx.fillRect(x(i), yy, (W - 50) / N + 0.6, 10); });
+    };
+    strip(ss, 150, 'limiar único 0,425');
+    strip(sh, 186, 'histerese 0,35 / 0,50');
+    const ts = toggles(ss), th = toggles(sh);
+    $('#hyst-out').innerHTML = `trocas de estado → limiar único: <b>${ts}</b> · histerese: <b>${th}</b> (o ideal são 2: fecha uma vez e abre uma vez)`;
+  }
+  $('#hyst-run').addEventListener('click', runHyst);
+  runHyst();
+
+  /* =====================================================
+     04 · RASTERIZE — faithful port of crates/shape-ml/src/preprocess.rs
+     ===================================================== */
+  const GRID = 28, INPUT_SIZE = GRID * GRID, MIN_POINTS = 3, MARGIN = 3.0, BRUSH_CORE = 0.5, BRUSH_RADIUS = 1.5;
+  const f32 = Math.fround;
+  function distanceToSegment(p, a, b) {
+    const dx = f32(b[0] - a[0]), dy = f32(b[1] - a[1]);
+    const len2 = f32(dx * dx + dy * dy);
+    const t = len2 > 0 ? Math.min(1, Math.max(0, f32(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2))) : 0;
+    const qx = f32(a[0] + t * dx), qy = f32(a[1] + t * dy);
+    return f32(Math.sqrt((p[0] - qx) ** 2 + (p[1] - qy) ** 2));
+  }
+  function drawSegment(img, a, b) {
+    const r = BRUSH_RADIUS;
+    const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r));
+    const x1 = Math.min(GRID - 1, Math.max(0, Math.ceil(Math.max(a[0], b[0]) + r)));
+    const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r));
+    const y1 = Math.min(GRID - 1, Math.max(0, Math.ceil(Math.max(a[1], b[1]) + r)));
+    for (let row = y0; row <= y1; row++) {
+      for (let col = x0; col <= x1; col++) {
+        const d = distanceToSegment([col + 0.5, row + 0.5], a, b);
+        const v = Math.min(1, Math.max(0, (BRUSH_RADIUS - d) / (BRUSH_RADIUS - BRUSH_CORE)));
+        const i = row * GRID + col;
+        if (v > img[i]) img[i] = v;
+      }
+    }
+  }
+  /** strokes: [[{x,y}...]...] → { img: Float32Array(784), meta } */
+  function rasterize(strokes) {
+    const img = new Float32Array(INPUT_SIZE);
+    const clean = strokes.map(s => s.map(p => ({ x: f32(p.x), y: f32(p.y) })).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y))).filter(s => s.length > 0);
+    if (!clean.length) return { img, meta: null };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of clean) for (const p of s) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+    const side = Math.max(f32(maxX - minX), f32(maxY - minY));
+    const target = GRID - 2 * MARGIN;
+    const scale = side > 1e-9 ? target / side : 0;
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, half = GRID / 2;
+    const toGrid = p => [f32((p.x - cx) * scale + half), f32((p.y - cy) * scale + half)];
+    for (const s of clean) {
+      const pts = s.map(toGrid);
+      if (pts.length === 1) drawSegment(img, pts[0], pts[0]);
+      for (let i = 0; i + 1 < pts.length; i++) drawSegment(img, pts[i], pts[i + 1]);
+    }
+    return { img, meta: { minX, minY, maxX, maxY, side, scale } };
+  }
+  function drawRaster(canvas, img, opts = {}) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, cell = W / GRID;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W);
+    for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) {
+      const v = img[r * GRID + c];
+      if (v > 0) { const g = Math.round(255 * (1 - v)); ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell)); }
+    }
+    if (opts.grid) {
+      ctx.strokeStyle = 'rgba(217,72,15,.12)'; ctx.lineWidth = 1;
+      for (let i = 0; i <= GRID; i++) { ctx.beginPath(); ctx.moveTo(i * cell + .5, 0); ctx.lineTo(i * cell + .5, W); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * cell + .5); ctx.lineTo(W, i * cell + .5); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(28,126,214,.45)'; ctx.setLineDash([4, 3]);
+      ctx.strokeRect(MARGIN * cell, MARGIN * cell, (GRID - 2 * MARGIN) * cell, (GRID - 2 * MARGIN) * cell); ctx.setLineDash([]);
+    }
+  }
+
+  const board = $('#pp-board'), bctx = board.getContext('2d'), raster = $('#pp-raster');
+  let strokes = [], current = null, lastImg = new Float32Array(INPUT_SIZE);
+  function truncatedStrokes() {
+    const frac = parseInt($('#pp-frac').value, 10) / 100;
+    const all = current ? strokes.concat([current]) : strokes;
+    const total = all.reduce((n, s) => n + s.length, 0);
+    if (frac >= 1) return all;
+    let keep = Math.max(1, Math.round(total * frac));
+    const out = [];
+    for (const s of all) { if (keep <= 0) break; out.push(s.slice(0, keep)); keep -= s.length; }
+    return out;
+  }
+  function renderBoard() {
+    bctx.fillStyle = '#fff'; bctx.fillRect(0, 0, 640, 480);
+    const shown = truncatedStrokes();
+    const all = current ? strokes.concat([current]) : strokes;
+    bctx.lineCap = 'round'; bctx.lineJoin = 'round';
+    const drawS = (list, color, w) => { bctx.strokeStyle = color; bctx.lineWidth = w; list.forEach(s => { bctx.beginPath(); s.forEach((p, i) => i ? bctx.lineTo(p.x, p.y) : bctx.moveTo(p.x, p.y)); if (s.length === 1) bctx.lineTo(s[0].x + .1, s[0].y); bctx.stroke(); }); };
+    drawS(all, '#e9e3d4', 6);
+    drawS(shown, '#1f1d1a', 6);
+    const { img, meta } = rasterize(shown);
+    lastImg = img;
+    drawRaster(raster, img, { grid: true });
+    const pts = shown.reduce((n, s) => n + s.length, 0);
+    if (meta) {
+      // bbox + square actually mapped to the 22×22 interior
+      bctx.strokeStyle = 'rgba(28,126,214,.8)'; bctx.setLineDash([6, 4]); bctx.lineWidth = 1.5;
+      bctx.strokeRect(meta.minX, meta.minY, meta.maxX - meta.minX, meta.maxY - meta.minY); bctx.setLineDash([]);
+      const ink = img.reduce((a, v) => a + v, 0), lit = img.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
+      $('#pp-info').innerHTML =
+        `<b>${shown.length}</b> traço(s) · <b>${pts}</b> pontos${pts < MIN_POINTS ? ' <span style="color:var(--bad)">(&lt; MIN_POINTS=3 → a API responderia label: null)</span>' : ''}<br>` +
+        `bbox ${(meta.maxX - meta.minX).toFixed(1)} × ${(meta.maxY - meta.minY).toFixed(1)} px · maior lado ${meta.side.toFixed(1)} · scale = 22 / ${meta.side.toFixed(1)} = <b>${meta.scale.toFixed(4)}</b><br>` +
+        `pixels com tinta: <b>${lit}</b> / 784 · soma da tinta: ${ink.toFixed(1)}`;
+    } else {
+      $('#pp-info').textContent = 'Desenhe algo… (lousa vazia → imagem toda 0)';
+    }
+  }
+  function boardPoint(ev) {
+    const r = board.getBoundingClientRect();
+    return { x: Math.round(((ev.clientX - r.left) / r.width) * 640 * 10) / 10, y: Math.round(((ev.clientY - r.top) / r.height) * 480 * 10) / 10 };
+  }
+  board.addEventListener('pointerdown', ev => { board.setPointerCapture(ev.pointerId); current = [boardPoint(ev)]; renderBoard(); });
+  board.addEventListener('pointermove', ev => {
+    if (!current) return;
+    const p = boardPoint(ev), q = current[current.length - 1];
+    if (Math.hypot(p.x - q.x, p.y - q.y) >= 1.5) { current.push(p); renderBoard(); }
+  });
+  const endStroke = () => { if (current) { strokes.push(current); current = null; renderBoard(); } };
+  board.addEventListener('pointerup', endStroke);
+  board.addEventListener('pointercancel', endStroke);
+  $('#pp-clear').addEventListener('click', () => { strokes = []; current = null; renderBoard(); });
+  $('#pp-undo').addEventListener('click', () => { strokes.pop(); renderBoard(); });
+  $('#pp-frac').addEventListener('input', () => { $('#pp-frac-v').textContent = $('#pp-frac').value; renderBoard(); });
+  raster.addEventListener('mousemove', ev => {
+    const r = raster.getBoundingClientRect();
+    const c = Math.floor(((ev.clientX - r.left) / r.width) * GRID), row = Math.floor(((ev.clientY - r.top) / r.height) * GRID);
+    if (c < 0 || c >= GRID || row < 0 || row >= GRID) return;
+    $('#pp-hover').innerHTML = `pixel (linha ${row}, coluna ${c}) → índice ${row * GRID + c} = <b>${lastImg[row * GRID + c].toFixed(3)}</b>`;
+  });
+
+  /* Simplified synthetic generator (illustrative; the real one is crates/shape-ml/src/data/geometry/generator.rs) */
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(rnd) { let u = 0, v = 0; while (u === 0) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function polyPath(verts, n) {
+    const segs = verts.map((v, i) => [v, verts[(i + 1) % verts.length]]);
+    const lens = segs.map(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y));
+    const total = lens.reduce((a, b) => a + b, 0), out = [];
+    for (let k = 0; k <= n; k++) {
+      let d = (k / n) * total, i = 0;
+      while (i < segs.length - 1 && d > lens[i]) { d -= lens[i]; i++; }
+      const [a, b] = segs[i], t = lens[i] ? Math.min(1, d / lens[i]) : 0;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    }
+    return out;
+  }
+  function synthShape(kind, rnd) {
+    const n = 60 + Math.floor(rnd() * 60), cx = 320, cy = 240, size = 220 + rnd() * 120;
+    const aspect = 0.8 + rnd() * 0.45, rot = (rnd() * 2 - 1) * Math.PI / 6;
+    let pts;
+    if (kind === 0) {
+      const ph = rnd() * Math.PI * 2, dir = rnd() < 0.5 ? 1 : -1, wob = rnd() * 0.06, close = 1 + (rnd() * 0.16 - 0.06);
+      pts = []; for (let k = 0; k <= n; k++) { const a = ph + dir * (k / n) * Math.PI * 2 * close; const rr = size / 2 * (1 + wob * Math.sin(3 * a + ph)); pts.push({ x: rr * Math.cos(a) * aspect, y: rr * Math.sin(a) }); }
+    } else if (kind === 1) {
+      const w = size / 2 * aspect, h = size / 2, j = () => (rnd() * 2 - 1) * size * 0.05;
+      let v = [{ x: -w + j(), y: -h + j() }, { x: w + j(), y: -h + j() }, { x: w + j(), y: h + j() }, { x: -w + j(), y: h + j() }];
+      const s = Math.floor(rnd() * 4); v = v.slice(s).concat(v.slice(0, s)); if (rnd() < 0.5) v.reverse();
+      pts = polyPath(v, n);
+    } else {
+      const h = size * 0.9, w = size * aspect, j = () => (rnd() * 2 - 1) * size * 0.05;
+      let v = [{ x: j(), y: -h / 2 + j() }, { x: w / 2 + j(), y: h / 2 + j() }, { x: -w / 2 + j(), y: h / 2 + j() }];
+      const s = Math.floor(rnd() * 3); v = v.slice(s).concat(v.slice(0, s)); if (rnd() < 0.5) v.reverse();
+      pts = polyPath(v, n);
+    }
+    const tremor = size * (0.002 + rnd() * 0.01), c = Math.cos(rot), s = Math.sin(rot);
+    return pts.map(p => ({ x: cx + p.x * c - p.y * s + gauss(rnd) * tremor, y: cy + p.x * s + p.y * c + gauss(rnd) * tremor }));
+  }
+  function truncateArc(pts, frac) {
+    if (frac >= 1) return pts.slice();
+    const L = []; let acc = 0; L.push(0);
+    for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); L.push(acc); }
+    const lim = acc * frac; return pts.filter((_, i) => L[i] <= lim);
+  }
+  // examples for the preprocess board
+  $$('[data-ex]').forEach(b => b.addEventListener('click', () => {
+    const kind = ({ circle: 0, square: 1, triangle: 2 })[b.dataset.ex];
+    strokes = [synthShape(kind, mulberry32((Date.now() & 0xffff) + kind))]; current = null; renderBoard();
+  }));
+  strokes = [truncateArc(synthShape(2, mulberry32(11)), 0.7)];
+  renderBoard();
+
+  // dataset demo
+  let dsSeed = 7, dsKind = 0;
+  const dsGrid = $('#ds-grid');
+  const FRACS = [0.3, 0.5, 0.75, 1.0];
+  FRACS.forEach(fr => {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<canvas class="s" width="320" height="240"></canvas><canvas class="r" width="56" height="56"></canvas><figcaption>${Math.round(fr * 100)}% desenhado</figcaption>`;
+    dsGrid.appendChild(fig);
+  });
+  function renderDataset() {
+    const pts = synthShape(dsKind, mulberry32(dsSeed * 7919 + dsKind));
+    $$('figure', dsGrid).forEach((fig, i) => {
+      const part = truncateArc(pts, FRACS[i]);
+      const sc = fig.querySelector('canvas.s'), ctx = sc.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 320, 240);
+      ctx.save(); ctx.scale(0.5, 0.5);
+      ctx.strokeStyle = '#e9e3d4'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      ctx.strokeStyle = CLASS_COLORS[dsKind]; ctx.lineWidth = 6;
+      ctx.beginPath(); part.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      ctx.restore();
+      drawRaster(fig.querySelector('canvas.r'), rasterize([part]).img);
+      fig.querySelector('figcaption').textContent = `${CLASS_NAMES[dsKind]} · ${Math.round(FRACS[i] * 100)}%`;
+    });
+  }
+  $('#ds-new').addEventListener('click', () => { dsKind = (dsKind + 1) % 3; dsSeed++; renderDataset(); });
+  renderDataset();
+
+  /* =====================================================
+     06 · SOFTMAX widget
+     ===================================================== */
+  function softmax(z) { const m = Math.max(...z); const e = z.map(v => Math.exp(v - m)); const s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); }
+  const smBars = $('#sm-bars');
+  CLASS_NAMES.forEach((n, i) => {
+    const d = document.createElement('div'); d.className = 'bar';
+    d.innerHTML = `<span>${n}</span><span class="track"><span class="fill" style="display:block;background:${CLASS_COLORS[i]};width:0"></span></span><span class="v">0%</span>`;
+    smBars.appendChild(d);
+  });
+  function onSoftmax() {
+    const z = [0, 1, 2].map(i => parseFloat($('#z' + i).value));
+    z.forEach((v, i) => { $('#z' + i + 'v').textContent = v.toFixed(1); });
+    const p = softmax(z), y = parseInt($('#ztarget').value, 10);
+    $$('.bar', smBars).forEach((b, i) => { b.querySelector('.fill').style.width = (p[i] * 100) + '%'; b.querySelector('.v').textContent = fmtPct(p[i]); });
+    const loss = -Math.log(Math.max(p[y], 1e-12));
+    const grad = p.map((pk, k) => pk - (k === y ? 1 : 0));
+    $('#sm-out').innerHTML = `L = −ln p[${CLASS_NAMES[y]}] = <b>${loss.toFixed(4)}</b><br>∂L/∂z = p − y = [${grad.map(g => g.toFixed(3)).join(', ')}]<br><span style="color:var(--ink-faint)">gradiente negativo na classe certa ⇒ o passo de descida aumenta o logit dela</span>`;
+  }
+  ['z0', 'z1', 'z2', 'ztarget'].forEach(id => $('#' + id).addEventListener('input', onSoftmax));
+  onSoftmax();
+
+  /* =====================================================
+     08 · TRAINING CHART (models/training_log.csv)
+     ===================================================== */
+  const LOG = [
+    [1,0.417322,0.821750,0.180935,0.932000],[2,0.235166,0.901667,0.152138,0.935500],[3,0.196785,0.914833,0.137205,0.940000],
+    [4,0.177449,0.924000,0.108339,0.952000],[5,0.164838,0.928750,0.110144,0.957500],[6,0.158231,0.932917,0.099529,0.960000],
+    [7,0.146537,0.938917,0.100017,0.961500],[8,0.145587,0.936000,0.095463,0.962500],[9,0.145618,0.936500,0.107321,0.954500],
+    [10,0.132115,0.940333,0.090133,0.961500],[11,0.128992,0.942583,0.091669,0.954500],[12,0.130359,0.942250,0.086644,0.965000],
+    [13,0.130463,0.943250,0.085313,0.963500],[14,0.129557,0.944000,0.092870,0.962000],[15,0.128107,0.943500,0.088494,0.960500],
+    [16,0.121536,0.946417,0.080388,0.966000],[17,0.121393,0.945583,0.086289,0.962500],[18,0.123415,0.946750,0.081827,0.965500],
+    [19,0.114354,0.947833,0.080475,0.965500],[20,0.117070,0.946667,0.080848,0.966000],[21,0.114202,0.950833,0.080082,0.967000],
+    [22,0.117700,0.946417,0.076911,0.968500],[23,0.113219,0.949500,0.080413,0.963000],[24,0.113499,0.951000,0.078466,0.965500],
+    [25,0.114800,0.948667,0.078055,0.966000],[26,0.110371,0.951250,0.083290,0.963000],[27,0.112711,0.949000,0.084192,0.964500],
+    [28,0.107260,0.952750,0.077674,0.969000]
+  ];
+  const BEST = 22;
+  const tc = $('#train-chart');
+  let chartMode = 'loss';
+  function lineChart(svg, opts) {
+    svg.innerHTML = '';
+    const W = 860, H = opts.height || 300, L = 56, R = 16, T = 14, B = 36;
+    const xs = v => L + ((v - opts.xmin) / (opts.xmax - opts.xmin)) * (W - L - R);
+    const ys = v => T + (1 - (v - opts.ymin) / (opts.ymax - opts.ymin)) * (H - T - B);
+    opts.yticks.forEach(t => {
+      svgEl('line', { x1: L, x2: W - R, y1: ys(t), y2: ys(t), class: 'gridl' }, svg);
+      svgEl('text', { x: L - 8, y: ys(t) + 4, 'text-anchor': 'end' }, svg).textContent = opts.yfmt(t);
+    });
+    opts.xticks.forEach(t => { svgEl('text', { x: xs(t), y: H - B + 18, 'text-anchor': 'middle' }, svg).textContent = opts.xfmt(t); });
+    svgEl('line', { x1: L, x2: W - R, y1: H - B, y2: H - B, class: 'axis' }, svg);
+    svgEl('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle' }, svg).textContent = opts.xlabel;
+    if (opts.before) opts.before(svg, xs, ys, { W, H, L, R, T, B });
+    opts.series.forEach(s => {
+      const d = s.pts.map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ' ' + ys(p[1]).toFixed(1)).join(' ');
+      const path = svgEl('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-dasharray': s.dash || '' }, svg);
+      if (opts.animate) { const len = path.getTotalLength ? path.getTotalLength() : 1000; path.style.strokeDasharray = len; path.style.strokeDashoffset = len; path.getBoundingClientRect(); path.style.transition = 'stroke-dashoffset 1.2s ease'; path.style.strokeDashoffset = 0; }
+      if (s.dots) s.pts.forEach(p => svgEl('circle', { cx: xs(p[0]), cy: ys(p[1]), r: 3, fill: s.color }, svg));
+    });
+    return { xs, ys, W, H, L, R, T, B };
+  }
+  function drawTrain() {
+    const isLoss = chartMode === 'loss';
+    const geo = lineChart(tc, {
+      xmin: 1, xmax: 28, xticks: [1, 5, 10, 15, 20, 22, 25, 28], xfmt: t => String(t), xlabel: 'época',
+      ymin: isLoss ? 0 : 0.8, ymax: isLoss ? 0.45 : 1.0,
+      yticks: isLoss ? [0, 0.1, 0.2, 0.3, 0.4] : [0.8, 0.85, 0.9, 0.95, 1.0],
+      yfmt: t => isLoss ? t.toFixed(1) : Math.round(t * 100) + '%',
+      animate: true,
+      before: (svg, xs, ys, g) => {
+        svgEl('rect', { x: xs(BEST), y: g.T, width: xs(28) - xs(BEST), height: g.H - g.T - g.B, fill: 'rgba(217,119,6,.08)' }, svg);
+        svgEl('line', { x1: xs(BEST), x2: xs(BEST), y1: g.T, y2: g.H - g.B, stroke: '#15803d', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
+        svgEl('text', { x: xs(BEST) - 6, y: g.T + 14, fill: '#15803d', 'text-anchor': 'end' }, svg).textContent = 'melhor época: 22 · +6 sem melhora → para na 28';
+      },
+      series: [
+        { color: '#d9480f', pts: LOG.map(r => [r[0], isLoss ? r[1] : r[2]]) },
+        { color: '#1c7ed6', pts: LOG.map(r => [r[0], isLoss ? r[3] : r[4]]) },
+      ],
+    });
+    const cursor = svgEl('line', { y1: geo.T, y2: geo.H - geo.B, stroke: '#1f1d1a', 'stroke-width': 1, opacity: 0 }, tc);
+    tc.onmousemove = ev => {
+      const r = tc.getBoundingClientRect();
+      const x = ((ev.clientX - r.left) / r.width) * geo.W;
+      const ep = Math.max(1, Math.min(28, Math.round(1 + ((x - geo.L) / (geo.W - geo.L - geo.R)) * 27)));
+      const row = LOG[ep - 1];
+      cursor.setAttribute('x1', geo.xs(ep)); cursor.setAttribute('x2', geo.xs(ep)); cursor.setAttribute('opacity', .35);
+      $('#train-out').innerHTML = `época <b>${ep}</b>${ep === BEST ? ' (melhor)' : ''} · treino: loss ${row[1].toFixed(4)}, acc ${fmtPct(row[2], 2)} · validação: loss <b>${row[3].toFixed(4)}</b>, acc <b>${fmtPct(row[4], 2)}</b> · lr ${(0.001 * Math.pow(0.95, ep - 1)).toExponential(3)}`;
+    };
+  }
+  $$('[data-chart]').forEach(b => b.addEventListener('click', () => {
+    chartMode = b.dataset.chart;
+    $$('[data-chart]').forEach(x => x.classList.toggle('primary', x === b));
+    drawTrain();
+  }));
+  drawTrain();
+
+  /* =====================================================
+     09 · RESULTS (models/metrics.json)
+     ===================================================== */
+  const CM = [[666, 1, 0], [4, 630, 33], [0, 34, 632]];
+  const cmGrid = $('#cm-grid');
+  const hdr = t => { const d = document.createElement('div'); d.className = 'h'; d.innerHTML = t; cmGrid.appendChild(d); };
+  hdr('real ↓ / prev. →'); CLASS_NAMES.forEach(n => hdr(n));
+  CM.forEach((row, i) => {
+    hdr('<b>' + CLASS_NAMES[i] + '</b>');
+    const tot = row.reduce((a, b) => a + b, 0);
+    row.forEach((v, j) => {
+      const c = document.createElement('div'); c.className = 'c';
+      const frac = v / tot;
+      if (i === j) { c.style.background = `rgba(21,128,61,${0.25 + 0.65 * frac})`; c.style.color = '#fff'; }
+      else { c.style.background = v ? `rgba(217,72,15,${Math.min(0.85, 0.12 + v / 45)})` : 'rgba(31,29,26,.04)'; c.style.color = v > 20 ? '#fff' : 'var(--ink)'; }
+      c.innerHTML = `${v}<small>${fmtPct(frac)}</small>`;
+      c.addEventListener('click', () => {
+        $$('.c', cmGrid).forEach(x => x.classList.remove('sel')); c.classList.add('sel');
+        $('#cm-out').innerHTML = i === j
+          ? `<b>${v}</b> de ${tot} ${CLASS_NAMES[i]}s foram reconhecidos corretamente (recall ${fmtPct(frac, 2)}).`
+          : `<b>${v}</b> ${CLASS_NAMES[i]}(s) foram confundidos com ${CLASS_NAMES[j]}. ${(i === 1 && j === 2) || (i === 2 && j === 1) ? 'É o par difícil: no começo do traço, os dois são uma reta ou um "L".' : 'Raro: as curvas do círculo o separam bem das formas com cantos.'}`;
+      });
+      cmGrid.appendChild(c);
+    });
+  });
+  const BC = [['0,2–0,4', 0.8571, 357], ['0,4–0,6', 0.957, 372], ['0,6–0,8', 0.9852, 337], ['0,8–1,0', 1.0, 934]];
+  const bcBars = $('#bc-bars');
+  BC.forEach(([k, v, n]) => {
+    const d = document.createElement('div'); d.className = 'bar';
+    d.innerHTML = `<span>${k}</span><span class="track"><span class="fill" style="display:block;width:0;background:${v < 0.9 ? 'var(--amber)' : 'var(--good)'}"></span></span><span class="v">${fmtPct(v)}</span>`;
+    d.title = `n = ${n}`;
+    bcBars.appendChild(d);
+  });
+  const bcio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('.fill', bcBars).forEach((f, i) => { f.style.width = (BC[i][1] * 100) + '%'; }); bcio.disconnect(); } }), { threshold: .3 });
+  bcio.observe(bcBars);
+
+  const EG = [[0.10, 0.4339], [0.20, 0.6917], [0.25, 0.7732], [0.30, 0.8907], [0.40, 0.9494], [0.50, 0.9723], [0.60, 0.9739], [0.70, 0.9902], [0.75, 0.9951], [0.80, 0.9984], [0.90, 0.9984], [1.00, 1.0]];
+  lineChart($('#eg-chart'), {
+    height: 260, xmin: 0.1, xmax: 1, xticks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], xfmt: t => Math.round(t * 100) + '%', xlabel: 'fração do traço desenhada',
+    ymin: 0.3, ymax: 1.0, yticks: [0.33, 0.5, 0.7, 0.9, 1.0], yfmt: t => Math.round(t * 100) + '%',
+    before: (svg, xs, ys, g) => {
+      svgEl('line', { x1: g.L, x2: g.W - g.R, y1: ys(1 / 3), y2: ys(1 / 3), stroke: '#b91c1c', 'stroke-dasharray': '3 4' }, svg);
+      svgEl('text', { x: g.W - g.R - 4, y: ys(1 / 3) - 6, 'text-anchor': 'end', fill: '#b91c1c' }, svg).textContent = 'acaso (33%)';
+      svgEl('line', { x1: xs(0.21), x2: xs(0.21), y1: g.T, y2: g.H - g.B, stroke: '#d9480f', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
+      svgEl('text', { x: xs(0.21) + 6, y: g.T + 14, fill: '#d9480f' }, svg).textContent = 'palpite estável médio: 21%';
+    },
+    series: [{ color: '#1c7ed6', pts: EG, dots: true }],
+  });
+
+  /* =====================================================
+     10 · THROTTLE SIMULATOR (same algorithm as resources/js/lib/throttle.ts)
+     ===================================================== */
+  function simulate(latency) {
+    const WAIT = 120, DRAW_END = 700, events = [];
+    for (let t = 0; t <= DRAW_END; t += 16) events.push(t);
+    let timer = null, pending = null, lastRun = -Infinity;
+    const sends = [];
+    const run = (t, final) => { lastRun = t; sends.push({ t, final: !!final }); };
+    // discrete-event loop
+    let i = 0, now = 0;
+    while (i < events.length || timer !== null) {
+      const nextEv = i < events.length ? events[i] : Infinity;
+      const nextTimer = timer !== null ? timer : Infinity;
+      if (nextTimer <= nextEv) {
+        now = nextTimer; timer = null;
+        if (pending !== null) { pending = null; run(now); }
+        continue;
+      }
+      now = nextEv; i++;
+      const remaining = WAIT - (now - lastRun);
+      if (remaining <= 0 && timer === null) { run(now); continue; }
+      pending = now;
+      if (timer === null) timer = now + Math.max(0, remaining);
+      if (now >= DRAW_END) break;
+    }
+    // stroke ends at DRAW_END: cancel pending trailing call, request final immediately
+    timer = null; pending = null;
+    run(DRAW_END, true);
+    // network: each request takes latency (±25% deterministic jitter); a new send aborts the previous in-flight one
+    sends.forEach((s, k) => { s.end = s.t + latency * (0.85 + 0.3 * ((k * 37) % 10) / 10); });
+    sends.forEach((s, k) => { const nx = sends[k + 1]; s.aborted = !!(nx && nx.t < s.end); if (s.aborted) s.cut = nx.t; });
+    return { events, sends };
+  }
+  function drawThrottle() {
+    const lat = parseInt($('#lat').value, 10);
+    $('#lat-v').textContent = lat;
+    const { events, sends } = simulate(lat);
+    const svg = $('#thr-chart'); svg.innerHTML = '';
+    const W = 860, L = 110, R = 16, tmax = Math.max(1000, ...sends.map(s => s.end + 20));
+    const x = t => L + (t / tmax) * (W - L - R);
+    const lane = (y, label) => { svgEl('text', { x: 4, y: y + 4 }, svg).textContent = label; svgEl('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'gridl' }, svg); };
+    lane(28, 'pontos'); lane(70, 'envios'); lane(118, 'rede');
+    events.forEach(t => svgEl('line', { x1: x(t), x2: x(t), y1: 20, y2: 36, stroke: '#8a857a', 'stroke-width': 1.5 }, svg));
+    svgEl('rect', { x: x(700), y: 10, width: 2, height: 160, fill: '#d9480f' }, svg);
+    svgEl('text', { x: x(700) + 5, y: 16, fill: '#d9480f' }, svg).textContent = 'pinça abre';
+    sends.forEach((s, k) => {
+      const col = s.final ? '#d9480f' : (s.aborted ? '#b91c1c' : '#15803d');
+      svgEl('circle', { cx: x(s.t), cy: 70, r: 5, fill: col }, svg);
+      const y = 104 + (k % 3) * 12;
+      const end = s.aborted ? s.cut : s.end;
+      svgEl('rect', { x: x(s.t), y, width: Math.max(2, x(end) - x(s.t)), height: 8, rx: 3, fill: col, opacity: s.aborted ? 0.55 : 0.9 }, svg);
+      if (s.aborted) svgEl('text', { x: x(end) + 2, y: y + 8, fill: '#b91c1c', 'font-size': 10 }, svg).textContent = '×';
+    });
+    for (let t = 0; t <= tmax; t += 200) svgEl('text', { x: x(t), y: 196, 'text-anchor': 'middle' }, svg).textContent = t + ' ms';
+    const done = sends.filter(s => !s.aborted).length, ab = sends.filter(s => s.aborted).length;
+    $('#thr-out').innerHTML = `<b>${events.length}</b> pontos → <b>${sends.length}</b> requisições (em vez de ${events.length}) · respondidas: <b>${done}</b> · abortadas: <b>${ab}</b>. ` +
+      (lat > 120 ? 'Com latência maior que a janela de 120 ms, quase toda requisição é substituída antes de voltar: só os palpites mais novos chegam à UI.' : 'Com a rede rápida, cada palpite volta antes do próximo envio: a UI atualiza ~8×/s.');
+  }
+  $('#lat').addEventListener('input', drawThrottle);
+  drawThrottle();
+
+  // expose the rasterizer for console experiments
+  window.shapeGuesserDoc = { rasterize, PinchDetector };
+})();
+</script>
+</body>
+</html>

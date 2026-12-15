@@ -14,7 +14,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         tabWidth: 4,
         singleQuote: true,
         // data/ and models/ hold generated ML artifacts (owned by the training pipeline).
-        ignorePatterns: ['**/*.md', 'resources/views/**', 'data/**', 'models/**'],
+        ignorePatterns: ['**/*.md', 'ARCHITECTURE.html', 'resources/views/**', 'data/**', 'models/**'],
     },
     plugins: lazyPlugins(() => [
         laravel({

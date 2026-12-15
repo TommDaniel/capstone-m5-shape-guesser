@@ -76,29 +76,29 @@ UI: palpite + confiança + barras por classe (atualiza enquanto desenha)
 - [x] Repositório GitHub
 
 ### Fase 1: Núcleo de ML (Rust, do zero)
-- [ ] PRNG com seed, inicialização He
-- [ ] Dense (forward/backward), ReLU, Softmax + Cross-Entropy, Adam
-- [ ] Gradient check numérico nos testes
-- [ ] Pré-processamento (rasterização 28×28)
-- [ ] Gerador sintético com desenhos **parciais** (completion 0.2–1.0) e ruído de "mão trêmula"
-- [ ] Treino com early stopping, métricas, logs e gráficos SVG
-- [ ] CLI `generate | train | evaluate`
+- [x] PRNG com seed, inicialização He
+- [x] Dense (forward/backward), ReLU, Softmax + Cross-Entropy, Adam
+- [x] Gradient check numérico nos testes
+- [x] Pré-processamento (rasterização 28×28)
+- [x] Gerador sintético com desenhos **parciais** (completion 0.2–1.0) e ruído de "mão trêmula"
+- [x] Treino com early stopping, métricas, logs e gráficos SVG
+- [x] CLI `generate | train | evaluate`
 
 ### Fase 2: Backend (Laravel for Rust)
-- [ ] `POST /api/predict`, `GET /api/model`, página Inertia `/`
-- [ ] Validação tipada, modelo carregado uma vez em memória
-- [ ] Testes HTTP
+- [x] `POST /api/predict`, `GET /api/model`, página Inertia `/`
+- [x] Validação tipada, modelo carregado uma vez em memória
+- [x] Testes HTTP
 
 ### Fase 3: Frontend (React + Tailwind)
-- [ ] Dois canvas (webcam | lousa), tracking de mão, detecção de pinça
-- [ ] Inferência ao vivo com throttle e cancelamento
-- [ ] Painel de palpite + probabilidades, fallback com mouse/touch
-- [ ] Tracker falso para E2E
+- [x] Dois canvas (webcam | lousa), tracking de mão, detecção de pinça
+- [x] Inferência ao vivo com throttle e cancelamento
+- [x] Painel de palpite + probabilidades, fallback com mouse/touch
+- [x] Tracker falso para E2E
 
 ### Fase 4: Qualidade & Documentação
-- [ ] Cobertura ≥ 90% (Rust e TS)
-- [ ] E2E Playwright
-- [ ] README, ARCHITECTURE.html, evidência de treino
+- [x] Cobertura ≥ 90% (Rust e TS)
+- [x] E2E Playwright
+- [x] README, ARCHITECTURE.html, evidência de treino
 
 ---
 
