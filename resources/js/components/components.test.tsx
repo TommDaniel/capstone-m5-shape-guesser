@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
 import Error from '@/pages/Error';
 import { ModelCard } from './ModelCard';
+import { PalmClearIndicator } from './PalmClearIndicator';
 import { PinchIndicator } from './PinchIndicator';
 import { PredictionPanel } from './PredictionPanel';
 
@@ -85,12 +86,102 @@ describe('PredictionPanel', () => {
                         probabilities: { circle: 0.2, square: 0.3, triangle: 0.5 },
                         points: 12,
                         latencyMs: null,
+                        shapes: [],
                     },
                 }}
             />,
         );
         expect(screen.getByTestId('prediction-latency').textContent).toBe('136 ms ida e volta');
         expect(screen.getByTestId('prediction-label').textContent).toBe('Triângulo');
+    });
+});
+
+describe('PredictionPanel board shapes', () => {
+    const probabilities = { circle: 0.1, square: 0.8, triangle: 0.1 };
+    const bbox = { x: 0, y: 0, width: 10, height: 10 };
+
+    it('lists every shape on the board, marking the current one', () => {
+        render(
+            <PredictionPanel
+                hasInk
+                isDrawing={false}
+                prediction={{
+                    pending: false,
+                    live: false,
+                    error: null,
+                    roundTripMs: null,
+                    result: {
+                        label: 'circle',
+                        confidence: 0.97,
+                        probabilities,
+                        points: 90,
+                        latencyMs: 1,
+                        shapes: [
+                            {
+                                label: 'square',
+                                confidence: 0.99,
+                                probabilities,
+                                bbox,
+                                strokes: [0],
+                                points: 40,
+                                current: false,
+                            },
+                            {
+                                label: null,
+                                confidence: 0,
+                                probabilities,
+                                bbox,
+                                strokes: [1],
+                                points: 2,
+                                current: false,
+                            },
+                            {
+                                label: 'circle',
+                                confidence: 0.97,
+                                probabilities,
+                                bbox,
+                                strokes: [2],
+                                points: 48,
+                                current: true,
+                            },
+                        ],
+                    },
+                }}
+            />,
+        );
+        expect(screen.getByTestId('board-shapes').dataset.count).toBe('3');
+        expect(screen.getByTestId('board-shape-0').dataset.label).toBe('square');
+        expect(screen.getByTestId('board-shape-0').textContent).toContain('Quadrado99%');
+        expect(screen.getByTestId('board-shape-1').dataset.label).toBe('none');
+        expect(screen.getByTestId('board-shape-1').textContent).toContain('Continue desenhando…');
+        expect(screen.getByTestId('board-shape-2').dataset.current).toBe('true');
+        expect(screen.getByTestId('board-shape-2').textContent).toContain('atual');
+        expect(screen.queryByText('Nenhuma forma ainda.')).toBeNull();
+    });
+
+    it('shows an empty list without ink', () => {
+        render(
+            <PredictionPanel
+                hasInk={false}
+                isDrawing={false}
+                prediction={{ pending: false, live: false, error: null, roundTripMs: null, result: null }}
+            />,
+        );
+        expect(screen.getByTestId('board-shapes').dataset.count).toBe('0');
+        expect(screen.getByText('Nenhuma forma ainda.')).toBeDefined();
+    });
+});
+
+describe('PalmClearIndicator', () => {
+    it('is hidden at rest and fills while the palm is held', () => {
+        const { rerender } = render(<PalmClearIndicator progress={0} />);
+        const el = screen.getByTestId('palm-clear-progress');
+        expect(el.dataset.progress).toBe('0');
+        expect(el.className).toContain('invisible');
+        rerender(<PalmClearIndicator progress={0.42} />);
+        expect(el.dataset.progress).toBe('0.42');
+        expect(el.getAttribute('aria-valuenow')).toBe('42');
+        expect(el.className).not.toContain('invisible');
     });
 });
 

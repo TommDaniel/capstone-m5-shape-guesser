@@ -46,4 +46,47 @@ describe('BoardModel', () => {
         board.end('pointer');
         expect(board.strokes).toHaveLength(0);
     });
+
+    it('drops strokes shorter than minLength on end', () => {
+        const board = new BoardModel();
+        board.begin({ x: 0, y: 0 }, 'hand');
+        board.extend({ x: 3, y: 0 }, 'hand');
+        expect(board.end('hand', 6)).toBe(true);
+        expect(board.strokes).toHaveLength(0);
+        expect(board.isDrawing).toBe(false);
+
+        board.begin({ x: 0, y: 0 }, 'hand');
+        board.extend({ x: 6, y: 0 }, 'hand');
+        board.end('hand', 6);
+        expect(board.strokes).toHaveLength(1);
+
+        board.begin({ x: 50, y: 50 }, 'pointer');
+        board.end('pointer');
+        expect(board.strokes).toHaveLength(2);
+    });
+
+    it('resumes the last committed stroke only', () => {
+        const board = new BoardModel();
+        board.begin({ x: 0, y: 0 }, 'hand');
+        board.extend({ x: 10, y: 0 }, 'hand');
+        board.end('hand');
+        const first = board.strokes[0];
+        expect(board.resume(first, 'hand')).toBe(true);
+        expect(board.current).toBe(first);
+        expect(board.strokes).toHaveLength(0);
+        expect(board.resume(first, 'hand')).toBe(false);
+        board.extend({ x: 20, y: 0 }, 'hand');
+        board.end('hand');
+        expect(board.strokes).toEqual([
+            [
+                { x: 0, y: 0 },
+                { x: 10, y: 0 },
+                { x: 20, y: 0 },
+            ],
+        ]);
+
+        board.begin({ x: 0, y: 50 }, 'pointer');
+        board.end('pointer');
+        expect(board.resume(first, 'hand')).toBe(false);
+    });
 });

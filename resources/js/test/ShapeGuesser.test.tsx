@@ -47,6 +47,13 @@ function emitAtBoard(x: number, y: number, pinched: boolean) {
     });
 }
 
+/** Pinch at (x1, y), drag to (x2, y), open the pinch there. */
+function pinchLine(x1: number, x2: number, y: number) {
+    emitAtBoard(x1, y, true);
+    emitAtBoard(x2, y, true);
+    emitAtBoard(x2, y, false);
+}
+
 beforeEach(() => {
     fetchMock = vi.fn(() => respond(circle));
     vi.stubGlobal('fetch', fetchMock);
@@ -212,8 +219,7 @@ describe('ShapeGuesser (fake tracker)', () => {
                 <ShapeGuesser model={model} />
             </>,
         );
-        emitAtBoard(100, 100, true);
-        emitAtBoard(200, 100, false);
+        pinchLine(100, 200, 100);
         fireEvent.keyDown(screen.getByTestId('field'), { key: 'c' });
         fireEvent.keyDown(window, { key: 'c', altKey: true });
         expect(board().dataset.strokes).toBe('1');
@@ -222,8 +228,7 @@ describe('ShapeGuesser (fake tracker)', () => {
     it('shows API errors without losing the drawing', async () => {
         fetchMock.mockImplementation(() => respond({ message: 'x' }, 503));
         render(<ShapeGuesser model={model} />);
-        emitAtBoard(100, 100, true);
-        emitAtBoard(200, 100, false);
+        pinchLine(100, 200, 100);
         await waitFor(() =>
             expect(screen.getByTestId('prediction-error').textContent).toBe(
                 'Modelo indisponível no servidor no momento.',
@@ -232,8 +237,7 @@ describe('ShapeGuesser (fake tracker)', () => {
         expect(board().dataset.strokes).toBe('1');
 
         fetchMock.mockImplementation(() => Promise.reject(new TypeError('offline')));
-        emitAtBoard(100, 200, true);
-        emitAtBoard(200, 200, false);
+        pinchLine(100, 200, 200);
         await waitFor(() =>
             expect(screen.getByTestId('prediction-error').textContent).toBe('Sem conexão com o servidor.'),
         );
@@ -244,11 +248,68 @@ describe('ShapeGuesser (fake tracker)', () => {
             respond({ label: null, confidence: 0, probabilities: { circle: 0, square: 0, triangle: 0 }, points: 2 }),
         );
         render(<ShapeGuesser model={null} />);
-        emitAtBoard(100, 100, true);
-        emitAtBoard(110, 100, false);
+        pinchLine(100, 160, 100);
         await waitFor(() => expect(screen.getByTestId('prediction-label').textContent).toBe('Continue desenhando…'));
         expect(screen.getByTestId('prediction-label').dataset.label).toBe('none');
         expect(screen.getByTestId('model-card').textContent).toContain('não chegaram');
+    });
+});
+
+describe('ShapeGuesser v2 (palm gesture, board shapes)', () => {
+    beforeEach(() => setUrl('?tracker=fake'));
+
+    function emitPalm(x: number, y: number) {
+        act(() => {
+            const api = window.__fakeHand!;
+            api.emit(api.palmAtBoard(x, y));
+        });
+    }
+
+    it('clears the board and the guess after an open palm is held for 1 s', async () => {
+        render(<ShapeGuesser model={model} />);
+        pinchLine(100, 300, 100);
+        await waitFor(() => expect(screen.getByTestId('prediction-label').dataset.label).toBe('circle'));
+        const progress = screen.getByTestId('palm-clear-progress');
+        expect(progress.dataset.progress).toBe('0');
+
+        emitPalm(300, 200);
+        await new Promise((r) => setTimeout(r, 500));
+        emitPalm(300, 200);
+        expect(Number(progress.dataset.progress)).toBeGreaterThan(0.3);
+        expect(board().dataset.strokes).toBe('1');
+
+        await new Promise((r) => setTimeout(r, 550));
+        emitPalm(300, 200);
+        expect(board().dataset.strokes).toBe('0');
+        expect(progress.dataset.progress).toBe('0');
+        expect(screen.getByTestId('prediction-label').dataset.label).toBe('none');
+    });
+
+    it('labels every shape on the board from the response', async () => {
+        const bbox = { x: 40, y: 50, width: 120, height: 118 };
+        fetchMock.mockImplementation(() =>
+            respond({
+                ...circle,
+                shapes: [
+                    { label: 'square', confidence: 0.99, probabilities: circle.probabilities, bbox, current: false },
+                    { ...circle, bbox: { ...bbox, x: 300 }, strokes: [1], current: true },
+                ],
+            }),
+        );
+        render(<ShapeGuesser model={model} />);
+        const ctx = (board() as HTMLCanvasElement).getContext('2d') as unknown as {
+            strokeRect: ReturnType<typeof vi.fn>;
+            fillText: ReturnType<typeof vi.fn>;
+        };
+        pinchLine(100, 300, 100);
+        await waitFor(() => expect(screen.getByTestId('board-shapes').dataset.count).toBe('2'));
+        expect(screen.getByTestId('board-shape-0').dataset.label).toBe('square');
+        expect(screen.getByTestId('board-shape-1').dataset.label).toBe('circle');
+        expect(ctx.fillText).toHaveBeenCalledWith('Quadrado 99%', expect.any(Number), expect.any(Number));
+        expect(ctx.fillText).toHaveBeenCalledWith('Círculo 91%', expect.any(Number), expect.any(Number));
+
+        fireEvent.click(screen.getByTestId('clear-button'));
+        expect(screen.getByTestId('board-shapes').dataset.count).toBe('0');
     });
 });
 

@@ -111,6 +111,11 @@ describe('MediaPipeHandTracker', () => {
         runFrame();
         expect(onFrame).toHaveBeenCalledTimes(1);
 
+        Object.assign(video, { videoWidth: 1280, videoHeight: 720, currentTime: 1.5 });
+        runFrame();
+        expect(onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ aspect: 1280 / 720 }));
+        Object.assign(video, { videoWidth: 0, videoHeight: 0 });
+
         vision.landmarker.detectForVideo.mockReturnValue({ landmarks: [] });
         (video as { currentTime: number }).currentTime = 2;
         runFrame();
@@ -121,7 +126,7 @@ describe('MediaPipeHandTracker', () => {
         expect(vision.landmarker.close).toHaveBeenCalled();
         expect(deps.cancelFrame).toHaveBeenCalled();
         runFrame();
-        expect(onFrame).toHaveBeenCalledTimes(2);
+        expect(onFrame).toHaveBeenCalledTimes(3);
     });
 
     it('skips frames until the video has data', async () => {

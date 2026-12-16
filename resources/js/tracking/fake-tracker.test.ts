@@ -18,6 +18,8 @@ describe('FakeHandTracker', () => {
         window.__fakeHand!.emit(null);
         expect(onFrame).toHaveBeenLastCalledWith({ landmarks: null, timestamp: 123 });
         expect(window.__fakeHand!.landmarksAtBoard(320, 240, false)).toHaveLength(21);
+        expect(window.__fakeHand!.palmAt(0.5, 0.5)).toHaveLength(21);
+        expect(window.__fakeHand!.palmAtBoard(320, 240)).toHaveLength(21);
 
         tracker.stop();
         expect(window.__fakeHand).toBeUndefined();

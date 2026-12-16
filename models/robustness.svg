@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="750" height="556" viewBox="0 0 750 556" font-family="system-ui, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="16" y="24" font-size="15" fill="#191919">Robustez — acurácia por cenário (gerador independente do treino)</text>
+<g transform="translate(16,48)"><rect y="-10" width="12" height="12" rx="2" fill="#257de0"/><text x="18" fill="#191919">v1 — classify (lousa inteira)</text><rect x="220" y="-10" width="12" height="12" rx="2" fill="#f47230"/><text x="238" fill="#191919">v2 — classify_board (grupo atual; “três formas”: cada forma)</text></g>
+<line x1="200.0" x2="200.0" y1="70" y2="516" stroke="#e6e6e6"/><text x="200.0" y="532" text-anchor="middle" fill="#666666">0%</text>
+<line x1="320.0" x2="320.0" y1="70" y2="516" stroke="#e6e6e6"/><text x="320.0" y="532" text-anchor="middle" fill="#666666">25%</text>
+<line x1="440.0" x2="440.0" y1="70" y2="516" stroke="#e6e6e6"/><text x="440.0" y="532" text-anchor="middle" fill="#666666">50%</text>
+<line x1="560.0" x2="560.0" y1="70" y2="516" stroke="#e6e6e6"/><text x="560.0" y="532" text-anchor="middle" fill="#666666">75%</text>
+<line x1="680.0" x2="680.0" y1="70" y2="516" stroke="#e6e6e6"/><text x="680.0" y="532" text-anchor="middle" fill="#666666">100%</text>
+<text x="190" y="99.0" text-anchor="end" fill="#191919">limpo</text>
+<rect x="200" y="82.0" width="480.0" height="14" rx="2" fill="#257de0"><title>limpo — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="93.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="98.0" width="480.0" height="14" rx="2" fill="#f47230"><title>limpo — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="109.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="143.0" text-anchor="end" fill="#191919">poucos pontos</text>
+<rect x="200" y="126.0" width="480.0" height="14" rx="2" fill="#257de0"><title>poucos pontos — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="137.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="142.0" width="480.0" height="14" rx="2" fill="#f47230"><title>poucos pontos — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="153.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="187.0" text-anchor="end" fill="#191919">tremor 6 px</text>
+<rect x="200" y="170.0" width="472.0" height="14" rx="2" fill="#257de0"><title>tremor 6 px — v1: 98.3% (295/300)</title></rect>
+<text x="676.0" y="181.0" fill="#191919" font-size="11">98.3%</text>
+<rect x="200" y="186.0" width="472.0" height="14" rx="2" fill="#f47230"><title>tremor 6 px — v2: 98.3% (295/300)</title></rect>
+<text x="676.0" y="197.0" fill="#191919" font-size="11">98.3%</text>
+<text x="190" y="231.0" text-anchor="end" fill="#191919">câmera 16:9</text>
+<rect x="200" y="214.0" width="480.0" height="14" rx="2" fill="#257de0"><title>câmera 16:9 — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="225.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="230.0" width="480.0" height="14" rx="2" fill="#f47230"><title>câmera 16:9 — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="241.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="275.0" text-anchor="end" fill="#191919">ganchos</text>
+<rect x="200" y="258.0" width="478.4" height="14" rx="2" fill="#257de0"><title>ganchos — v1: 99.7% (299/300)</title></rect>
+<text x="682.4" y="269.0" fill="#191919" font-size="11">99.7%</text>
+<rect x="200" y="274.0" width="478.4" height="14" rx="2" fill="#f47230"><title>ganchos — v2: 99.7% (299/300)</title></rect>
+<text x="682.4" y="285.0" fill="#191919" font-size="11">99.7%</text>
+<text x="190" y="319.0" text-anchor="end" fill="#191919">overshoot</text>
+<rect x="200" y="302.0" width="480.0" height="14" rx="2" fill="#257de0"><title>overshoot — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="313.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="318.0" width="480.0" height="14" rx="2" fill="#f47230"><title>overshoot — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="329.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="363.0" text-anchor="end" fill="#191919">risco solto</text>
+<rect x="200" y="346.0" width="196.8" height="14" rx="2" fill="#257de0"><title>risco solto — v1: 41.0% (123/300)</title></rect>
+<text x="400.8" y="357.0" fill="#191919" font-size="11">41%</text>
+<rect x="200" y="362.0" width="480.0" height="14" rx="2" fill="#f47230"><title>risco solto — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="373.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="407.0" text-anchor="end" fill="#191919">traço quebrado</text>
+<rect x="200" y="390.0" width="480.0" height="14" rx="2" fill="#257de0"><title>traço quebrado — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="401.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="406.0" width="478.4" height="14" rx="2" fill="#f47230"><title>traço quebrado — v2: 99.7% (299/300)</title></rect>
+<text x="682.4" y="417.0" fill="#191919" font-size="11">99.7%</text>
+<text x="190" y="451.0" text-anchor="end" fill="#191919">50% desenhado</text>
+<rect x="200" y="434.0" width="480.0" height="14" rx="2" fill="#257de0"><title>50% desenhado — v1: 100.0% (300/300)</title></rect>
+<text x="684.0" y="445.0" fill="#191919" font-size="11">100%</text>
+<rect x="200" y="450.0" width="480.0" height="14" rx="2" fill="#f47230"><title>50% desenhado — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="461.0" fill="#191919" font-size="11">100%</text>
+<text x="190" y="495.0" text-anchor="end" fill="#191919">três formas na lousa</text>
+<rect x="200" y="478.0" width="160.0" height="14" rx="2" fill="#257de0"><title>três formas na lousa — v1: 33.3% (100/300)</title></rect>
+<text x="364.0" y="489.0" fill="#191919" font-size="11">33.3%</text>
+<rect x="200" y="494.0" width="480.0" height="14" rx="2" fill="#f47230"><title>três formas na lousa — v2: 100.0% (300/300)</title></rect>
+<text x="684.0" y="505.0" fill="#191919" font-size="11">100%</text>
+<line x1="200" x2="200" y1="74" y2="516" stroke="#666666"/>
+</svg>

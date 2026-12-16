@@ -1,5 +1,7 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, type Point } from './geometry';
+import type { BoardShape } from './api';
+import { BOARD_HEIGHT, BOARD_WIDTH, clamp, type Point } from './geometry';
 import { LANDMARK } from './pinch';
+import { formatPercent, SHAPE_LABELS } from './shapes';
 import type { Stroke } from './strokes';
 import { HAND_CONNECTIONS, type HandLandmark } from '../tracking/types';
 
@@ -38,6 +40,48 @@ export interface BoardScene {
     strokes: readonly Stroke[];
     current: Stroke | null;
     cursor: (Point & { pinched: boolean }) | null;
+    /** Per-shape guesses from the last response (dashed box + label chip each). */
+    shapes?: readonly BoardShape[];
+}
+
+/** Padding around a shape's bbox so the dashed box does not sit on the ink. */
+const SHAPE_PAD = 10;
+const CHIP_HEIGHT = 20;
+/** Monospace advance at 12px; avoids measureText so the layout is deterministic. */
+const CHIP_CHAR = 7.3;
+
+/** "Círculo 97%" — the text drawn on a shape's chip (null when the shape has no guess yet). */
+export function shapeChipText(shape: BoardShape): string | null {
+    return shape.label ? `${SHAPE_LABELS[shape.label]} ${formatPercent(shape.confidence)}` : null;
+}
+
+function drawShapeBoxes(ctx: CanvasRenderingContext2D, shapes: readonly BoardShape[]): void {
+    ctx.font = '600 12px ui-monospace, "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    // Current shape last so its box and chip sit on top.
+    for (const shape of [...shapes].sort((a, b) => Number(a.current) - Number(b.current))) {
+        const text = shapeChipText(shape);
+        if (!text) {
+            continue;
+        }
+        const color = shape.current ? COLORS.accent : COLORS.graphite;
+        const x = shape.bbox.x - SHAPE_PAD;
+        const y = shape.bbox.y - SHAPE_PAD;
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = shape.current ? 2 : 1.5;
+        ctx.strokeStyle = color;
+        ctx.strokeRect(x, y, shape.bbox.width + 2 * SHAPE_PAD, shape.bbox.height + 2 * SHAPE_PAD);
+        ctx.setLineDash([]);
+
+        const width = text.length * CHIP_CHAR + 12;
+        const chipX = clamp(x, 0, BOARD_WIDTH - width);
+        const chipY = y - CHIP_HEIGHT >= 0 ? y - CHIP_HEIGHT : clamp(y, 0, BOARD_HEIGHT - CHIP_HEIGHT);
+        ctx.fillStyle = color;
+        ctx.fillRect(chipX, chipY, width, CHIP_HEIGHT);
+        ctx.fillStyle = COLORS.board;
+        ctx.fillText(text, chipX + 6, chipY + CHIP_HEIGHT / 2 + 0.5);
+    }
 }
 
 export function drawBoard(
@@ -71,6 +115,10 @@ export function drawBoard(
         ctx.strokeStyle = COLORS.accent;
         ctx.fillStyle = COLORS.accent;
         strokePath(ctx, scene.current);
+    }
+
+    if (scene.shapes && scene.shapes.length > 0) {
+        drawShapeBoxes(ctx, scene.shapes);
     }
 
     if (scene.cursor) {

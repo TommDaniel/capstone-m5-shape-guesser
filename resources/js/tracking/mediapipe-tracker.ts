@@ -144,7 +144,8 @@ export class MediaPipeHandTracker implements HandTracker {
                 const hand = result.landmarks[0];
                 landmarks = hand ? hand.map(({ x, y, z }) => ({ x, y, z })) : null;
             }
-            onFrame({ landmarks, timestamp });
+            const aspect = video.videoHeight > 0 ? video.videoWidth / video.videoHeight : undefined;
+            onFrame(aspect === undefined ? { landmarks, timestamp } : { landmarks, timestamp, aspect });
         };
         this.frameId = this.deps.requestFrame(tick);
     }

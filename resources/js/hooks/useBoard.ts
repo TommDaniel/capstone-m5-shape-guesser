@@ -20,7 +20,8 @@ export interface BoardController {
     isDrawing: boolean;
     begin: (point: Point, source: InputSource) => void;
     extend: (point: Point, source: InputSource) => void;
-    end: (source: InputSource) => void;
+    end: (source: InputSource, minLength?: number) => void;
+    resume: (stroke: Stroke, source: InputSource) => boolean;
     undo: () => void;
     clear: () => void;
 }
@@ -59,11 +60,23 @@ export function useBoard(callbacks: BoardCallbacks): BoardController {
     );
 
     const end = useCallback(
-        (source: InputSource) => {
-            if (model.end(source)) {
+        (source: InputSource, minLength?: number) => {
+            if (model.end(source, minLength)) {
                 sync();
                 cb.current.onStrokeEnd?.(model.snapshot());
             }
+        },
+        [model, sync],
+    );
+
+    const resume = useCallback(
+        (stroke: Stroke, source: InputSource) => {
+            if (!model.resume(stroke, source)) {
+                return false;
+            }
+            sync();
+            cb.current.onStrokeProgress?.(model.snapshot());
+            return true;
         },
         [model, sync],
     );
@@ -83,7 +96,7 @@ export function useBoard(callbacks: BoardCallbacks): BoardController {
     }, [model, sync]);
 
     return useMemo(
-        () => ({ model, strokeCount, isDrawing, begin, extend, end, undo, clear }),
-        [model, strokeCount, isDrawing, begin, extend, end, undo, clear],
+        () => ({ model, strokeCount, isDrawing, begin, extend, end, resume, undo, clear }),
+        [model, strokeCount, isDrawing, begin, extend, end, resume, undo, clear],
     );
 }

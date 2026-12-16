@@ -1,4 +1,4 @@
-import type { Point } from './geometry';
+import { pathLength, type Point } from './geometry';
 import { appendPoint, countPoints, type Stroke } from './strokes';
 
 export type InputSource = 'pointer' | 'hand';
@@ -38,16 +38,27 @@ export class BoardModel {
         return appendPoint(this.current as Stroke, point);
     }
 
-    end(source: InputSource): boolean {
+    /** Commits the in-progress stroke; one shorter than `minLength` (logical px) is dropped instead. */
+    end(source: InputSource, minLength = 0): boolean {
         if (!this.isDrawingWith(source)) {
             return false;
         }
         const stroke = this.current as Stroke;
         this.current = null;
         this.source = null;
-        if (stroke.length > 0) {
+        if (stroke.length > 0 && (minLength <= 0 || pathLength(stroke) >= minLength)) {
             this.strokes.push(stroke);
         }
+        return true;
+    }
+
+    /** Reopens `stroke` as the in-progress one, provided it is still the last committed stroke. */
+    resume(stroke: Stroke, source: InputSource): boolean {
+        if (this.current || this.strokes[this.strokes.length - 1] !== stroke) {
+            return false;
+        }
+        this.current = this.strokes.pop() as Stroke;
+        this.source = source;
         return true;
     }
 

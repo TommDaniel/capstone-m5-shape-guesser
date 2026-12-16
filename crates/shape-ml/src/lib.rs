@@ -14,14 +14,16 @@
 //! | [`preprocess`] | traços → imagem 28×28 (mesmo código no treino e na API) |
 //! | [`data`] | gerador sintético de traços (com desenhos parciais) e dataset |
 //! | [`model`] | o MLP e o formato `model.json` |
+//! | [`segment`] | lousa com várias formas: agrupa traços, descarta ruído, classifica cada forma |
 //! | [`training`] | laço de treino, métricas, gráficos SVG |
-//! | [`cli`] | `shape-ml generate | train | evaluate` |
+//! | [`cli`] | `shape-ml generate | train | evaluate | robustness` |
 //!
 //! ## Contrato público (consumido pela app web em `src/`)
 //! - [`Shape`], [`Point`], [`Stroke`], [`Prediction`]
 //! - [`preprocess::GRID`], [`preprocess::INPUT_SIZE`], [`preprocess::MIN_POINTS`], [`preprocess::rasterize`]
 //! - [`Model::from_json`], [`Model::load`], [`Model::predict`], [`ModelError`]
 //! - [`classify`]
+//! - [`segment::group_strokes`], [`segment::classify_board`], [`segment::BBox`], [`segment::ShapeGroup`], [`segment::BoardGuess`]
 
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +32,7 @@ pub mod core;
 pub mod data;
 pub mod model;
 pub mod preprocess;
+pub mod segment;
 pub mod training;
 pub mod utils;
 

@@ -22,6 +22,7 @@ describe('parsePrediction', () => {
             probabilities: { circle: 0.91, square: 0.06, triangle: 0.03 },
             points: 57,
             latencyMs: 0.42,
+            shapes: [],
         });
     });
 
@@ -32,8 +33,51 @@ describe('parsePrediction', () => {
             probabilities: { circle: 0, square: 0, triangle: 0 },
             points: 0,
             latencyMs: null,
+            shapes: [],
         });
         expect(parsePrediction({ label: 'hexagon', probabilities: { circle: Infinity } }).label).toBeNull();
+    });
+
+    it('parses the per-shape groups and skips malformed ones', () => {
+        const shapes = parsePrediction({
+            ...okBody,
+            shapes: [
+                {
+                    label: 'square',
+                    confidence: 0.99,
+                    probabilities: { circle: 0, square: 0.99, triangle: 0.01 },
+                    bbox: { x: 40, y: 50, width: 120, height: 118 },
+                    strokes: [0, 'x', 1.5],
+                    points: 70,
+                    current: false,
+                },
+                { label: 'circle', bbox: { x: 1, y: 2, width: 3, height: 4 }, current: true },
+                { label: 'circle', bbox: { x: 1, y: 2, width: 'wide', height: 4 } },
+                { label: 'circle' },
+                null,
+            ],
+        }).shapes;
+        expect(shapes).toEqual([
+            {
+                label: 'square',
+                confidence: 0.99,
+                probabilities: { circle: 0, square: 0.99, triangle: 0.01 },
+                bbox: { x: 40, y: 50, width: 120, height: 118 },
+                strokes: [0],
+                points: 70,
+                current: false,
+            },
+            {
+                label: 'circle',
+                confidence: 0,
+                probabilities: { circle: 0, square: 0, triangle: 0 },
+                bbox: { x: 1, y: 2, width: 3, height: 4 },
+                strokes: [],
+                points: 0,
+                current: true,
+            },
+        ]);
+        expect(parsePrediction({ ...okBody, shapes: 'nope' }).shapes).toEqual([]);
     });
 
     it('rejects non-objects', () => {

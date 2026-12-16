@@ -142,6 +142,16 @@ experimentos usam as 12 threads da CPU em paralelo. Ver `RELATORIO.md` §10.3.
 
 ---
 
+## Fase 6 — Feedback do teste com mão real
+
+- [x] Diagnóstico por teste de estresse (`shape-ml robustness`): risco solto 41% e três formas 33% eram a causa do "sempre triângulo"
+- [x] `segment`: agrupa traços em formas, descarta ruído e classifica cada forma sozinha (sem retreinar)
+- [x] API `shapes` + etiquetas na lousa + lista "Formas na lousa"
+- [x] Gesto de mão aberta (1 s) para limpar; anti-flicker da pinça; recorte correto de câmera 16:9
+- [x] Testes: ML 94, backend 30, Vitest 115, E2E 41; cobertura ≥ 90% mantida
+
+---
+
 ## Métricas de Sucesso
 
 | Métrica | Objetivo | Resultado |
@@ -149,5 +159,6 @@ experimentos usam as 12 threads da CPU em paralelo. Ver `RELATORIO.md` §10.3.
 | Acurácia no teste (desenho completo) | ≥ 95% | 100% (613/613); 96,30% em todas as frações |
 | Acurácia com desenho parcial | reportada por faixa de completude | 87,11% (0,2–0,4) … 100% (0,8–1,0); palpite estável com 22,2% do traço |
 | Latência de predição (servidor) | < 5 ms | ≈ 0,04 ms |
-| Cobertura de testes | ≥ 90% | ML 99,06% · backend 95,65% · frontend 99,31% (linhas) |
+| Robustez a ruído de webcam | ≥ 95% em cada cenário de estresse | risco solto 41% → 100%, três formas 33% → 100% (`models/robustness.json`) |
+| Cobertura de testes | ≥ 90% | ML 99,07% · backend 95,61% · frontend 99,31% (linhas) |
 | Reprodutibilidade | mesma seed → mesmos pesos | byte a byte (`tests/determinism.rs`; dados e `model.json` reconferidos) |

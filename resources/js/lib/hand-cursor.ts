@@ -1,4 +1,4 @@
-import { cameraToBoard, type Point } from './geometry';
+import { cameraToBoard, cameraToView, VIEW_ASPECT, type Point } from './geometry';
 import { DEFAULT_ONE_EURO, OneEuroFilter2D, type OneEuroOptions } from './one-euro';
 import { PinchDetector, pinchPoint, pinchRatio, PINCH_CLOSE, PINCH_OPEN } from './pinch';
 
@@ -33,10 +33,11 @@ export class HandCursor {
         this.detector = new PinchDetector(options.close ?? PINCH_CLOSE, options.open ?? PINCH_OPEN);
     }
 
-    update(landmarks: readonly Point[], timeMs: number): HandCursorState {
+    /** `aspect` is the camera frame's width/height (the cursor is mapped through the same cover crop). */
+    update(landmarks: readonly Point[], timeMs: number, aspect = VIEW_ASPECT): HandCursorState {
         const ratio = pinchRatio(landmarks);
         const pinched = this.detector.update(ratio);
-        const target = cameraToBoard(pinchPoint(landmarks), this.margin);
+        const target = cameraToBoard(cameraToView(pinchPoint(landmarks), aspect), this.margin);
         return { cursor: this.filter.filter(target, timeMs), ratio, pinched };
     }
 

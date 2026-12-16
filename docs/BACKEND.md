@@ -12,7 +12,7 @@ desenhados e chama o classificador `shape-ml`. Contrato entre módulos: [`CONTRA
 | `src/http/handlers/shape_guesser.rs` | `GET /` → página Inertia `ShapeGuesser` |
 | `src/http/handlers/predictions.rs` | `POST /api/predict`: entrada tipada, regras de validação, resposta `Guess` |
 | `src/http/handlers/model.rs` | `GET /api/model` |
-| `src/services/classifier.rs` | Serviço `Classifier` (singleton do container): carrega modelo e métricas |
+| `src/services/classifier.rs` | Serviço `Classifier` (singleton do container): carrega modelo e métricas; `classify` e `classify_board` |
 | `src/config/services.rs` | Seção de configuração `ShapeModel` (`SHAPE_MODEL_PATH`) |
 | `tests/*.rs` | Testes HTTP (`#[laravel::test]`) e testes diretos do serviço |
 
@@ -60,21 +60,44 @@ Resposta `200`:
   "confidence": 0.91,
   "probabilities": { "circle": 0.91, "square": 0.06, "triangle": 0.03 },
   "points": 5,
-  "latency_ms": 0.042
+  "latency_ms": 0.042,
+  "shapes": [
+    {
+      "label": "circle",
+      "confidence": 0.91,
+      "probabilities": { "circle": 0.91, "square": 0.06, "triangle": 0.03 },
+      "bbox": { "x": 50.0, "y": 50.0, "width": 100.0, "height": 100.0 },
+      "strokes": [0],
+      "points": 5,
+      "current": true
+    }
+  ]
 }
 ```
 
 (Valores ilustrativos de `label`/`probabilities`. Um círculo de 61 pontos real devolve
 `confidence` ≈ 1,0 e `latency_ms` entre 0,038 e 0,064 ms nesta máquina.)
 
-- `label`: `"circle" | "square" | "triangle"`, ou `null` quando há menos de `MIN_POINTS` pontos
-  (traços vazios não contam). Nesse caso `confidence` e todas as `probabilities` são `0`.
-- `probabilities`: objeto com as três classes (somam ≈ 1).
-- `points`: total de pontos considerados (após descartar traços vazios).
-- `latency_ms`: tempo de pré-processamento + inferência, arredondado a 3 casas.
+A lousa pode ter várias formas e riscos soltos. O handler chama `Classifier::classify_board`
+(`shape_ml::segment::classify_board`): os traços são agrupados por proximidade das bboxes, grupos
+pequenos que não são o atual são descartados como ruído, e cada grupo é classificado sozinho
+(regras em `docs/CONTRACTS.md`, "v2"). Por quê: o modelo foi treinado com uma forma por imagem;
+juntar tudo numa imagem só fazia três formas virarem sempre "triangle" e um risco solto derrubava
+a acurácia para ~41% (`models/robustness.json`).
 
-Cada predição gera uma linha de log `info` "Shape predicted" com `label`, `confidence`, `points`
-e `latency_ms`, dentro do span da requisição.
+- `label`: o rótulo do grupo **atual** (o do último traço não vazio, o que está sendo desenhado):
+  `"circle" | "square" | "triangle"`, ou `null` quando esse grupo tem menos de `MIN_POINTS` pontos.
+  Nesse caso `confidence` e todas as `probabilities` são `0`.
+- `confidence`/`probabilities`: também do grupo atual (as três classes, somam ≈ 1).
+- `points`: total de pontos recebidos (após descartar traços vazios), em todos os grupos.
+- `latency_ms`: tempo de agrupamento + pré-processamento + inferência, arredondado a 3 casas.
+- `shapes`: uma entrada por forma mantida na lousa, na ordem do primeiro traço de cada uma, com
+  `label`/`confidence`/`probabilities` próprios (`label: null` se o grupo tem pouca tinta), `bbox`
+  (no mesmo sistema de coordenadas do request), `strokes` (índices nos traços **não vazios**
+  recebidos), `points` e `current` (exatamente um `true` quando há tinta; `[]` sem tinta).
+
+Cada predição gera uma linha de log `info` "Shape predicted" com `label`, `confidence`, `points`,
+`shapes` (quantidade) e `latency_ms`, dentro do span da requisição.
 
 #### Regras de validação
 

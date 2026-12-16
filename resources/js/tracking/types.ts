@@ -9,6 +9,8 @@ export interface HandFrame {
     landmarks: HandLandmark[] | null;
     /** Milliseconds, monotonic (performance.now()). */
     timestamp: number;
+    /** Camera frame width / height; omitted means 4:3 (same as the board). */
+    aspect?: number;
 }
 
 export type TrackerStatus = 'loading' | 'active' | 'no-camera' | 'error' | 'fake';

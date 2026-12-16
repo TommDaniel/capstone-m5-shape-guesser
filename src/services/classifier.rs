@@ -4,6 +4,7 @@ use laravel::config::Section;
 use laravel::container::singleton;
 use laravel::prelude::*;
 use serde_json::{Value, json};
+use shape_ml::segment::BoardGuess;
 use shape_ml::{Model, Prediction, Shape, Stroke};
 
 use crate::config::services::ShapeModel;
@@ -38,12 +39,19 @@ impl Classifier {
     }
 
     pub fn classify(&self, strokes: &[Stroke]) -> Result<Option<Prediction>, ModelUnavailable> {
-        let model = self.model.as_ref().map_err(|message| ModelUnavailable {
+        Ok(shape_ml::classify(self.model()?, strokes))
+    }
+
+    /// Splits the board into shapes, drops stray marks and classifies each shape on its own.
+    pub fn classify_board(&self, strokes: &[Stroke]) -> Result<Vec<BoardGuess>, ModelUnavailable> {
+        Ok(shape_ml::segment::classify_board(self.model()?, strokes))
+    }
+
+    fn model(&self) -> Result<&Model, ModelUnavailable> {
+        self.model.as_ref().map_err(|message| ModelUnavailable {
             code: "model_unavailable",
             message: message.clone(),
-        })?;
-
-        Ok(shape_ml::classify(model, strokes))
+        })
     }
 
     /// The training metrics merged with the model's `classes`, as served by `GET /api/model`.

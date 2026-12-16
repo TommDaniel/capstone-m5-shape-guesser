@@ -22,7 +22,7 @@
 9. [Resultados](#9-resultados)
 10. [Hardware e desempenho](#10-hardware-e-desempenho)
 11. [Qualidade e testes](#11-qualidade-e-testes)
-12. [Limitações honestas](#12-limitações-honestas)
+12. [Limitações honestas](#12-limitações-honestas) (inclui **12.3 Teste com mão real: diagnóstico e correções**)
 13. [Próximos passos](#13-próximos-passos)
 14. [Referências](#14-referências)
 
@@ -939,9 +939,9 @@ Todos os treinos, testes e medições foram feitos nesta máquina:
 | Predição no servidor (`latency_ms`) | **0,042 ms** (mediana) | pré-processamento + MLP, círculo de 61 pontos, 20 requisições (mín. 0,038, máx. 0,064 ms) |
 | Ida e volta HTTP local (curl → servidor → curl) | 0,68 ms (mediana) | inclui abrir a conexão |
 | `cargo test --workspace` (109 testes) | 1,7 s | já compilado, perfil debug |
-| `npm test` (Vitest, 84 testes) | 3,7 s | |
+| `npm test` (Vitest, 115 testes) | ≈ 4 s | |
 | Cobertura: `cargo llvm-cov` (ML / backend) e `npm run test:coverage` | 3,5 s / 4,8 s / 3,5 s | |
-| E2E Playwright (36 testes) | 24 s | Chromium, workers em paralelo; assets e binário já compilados (com compilação do zero, ≈ 40 s ou mais) |
+| E2E Playwright (41 testes) | ≈ 29 s | Chromium, workers em paralelo; assets e binário já compilados (com compilação do zero, ≈ 40 s ou mais) |
 
 ### 10.3 Por que treinamos na CPU (e onde a GPU entra)
 
@@ -990,20 +990,20 @@ as outras não pegam.
 
 | Camada | Ferramenta | Quantidade | Para que existe |
 |---|---|---|---|
-| **Unitários de ML** | `cargo test -p shape-ml` | 83 (81 + 2 de determinismo) | Provar a matemática: gradient check, Adam, invariâncias do `rasterize`, entradas degeneradas (ponto único, NaN, coordenadas gigantes), gerador e splits, early stopping, dropout, busca/ablação com 1 ou várias threads, determinismo byte a byte, CLI |
-| **HTTP (backend)** | `cargo test` com `#[laravel::test]` | 26 | Garantir o contrato da API: caminho feliz, `422` para cada regra de validação, limites inclusivos, `503` sem modelo, página Inertia |
-| **Componentes e lógica do front** | Vitest (`npm test`) | 84 em 15 arquivos | Pinça, One Euro, throttle, cancelamento, payload, hooks, componentes, o adaptador do MediaPipe (com mocks) e a página inteira com tracker falso |
-| **Ponta a ponta (E2E)** | Playwright (`npm run test:e2e`) | 36 | O app real no Chromium: desenhar com a mão simulada e com o mouse, palpite em tempo real antes de terminar, throttle, perda da mão, erros da API, atalhos, layout mobile |
+| **Unitários de ML** | `cargo test -p shape-ml` | 94 (inclui agrupamento de formas e robustez) | Provar a matemática: gradient check, Adam, invariâncias do `rasterize`, entradas degeneradas (ponto único, NaN, coordenadas gigantes), gerador e splits, early stopping, dropout, busca/ablação com 1 ou várias threads, determinismo byte a byte, CLI |
+| **HTTP (backend)** | `cargo test` com `#[laravel::test]` | 30 | Garantir o contrato da API: caminho feliz, `422` para cada regra de validação, limites inclusivos, `503` sem modelo, página Inertia |
+| **Componentes e lógica do front** | Vitest (`npm test`) | 115 | Pinça, One Euro, throttle, cancelamento, payload, hooks, componentes, o adaptador do MediaPipe (com mocks) e a página inteira com tracker falso |
+| **Ponta a ponta (E2E)** | Playwright (`npm run test:e2e`) | 41 | O app real no Chromium: desenhar com a mão simulada e com o mouse, palpite em tempo real antes de terminar, throttle, perda da mão, erros da API, atalhos, layout mobile |
 
-### 11.2 Cobertura medida (15/12/2026)
+### 11.2 Cobertura medida (16/12/2026, após as correções da seção 12.3)
 
 Medida após `cargo llvm-cov clean --workspace`:
 
 | Camada | Comando | Linhas | Funções | Regiões / branches |
 |---|---|---|---|---|
-| `shape-ml` (núcleo de ML) | `cargo llvm-cov -p shape-ml --summary-only` | **99,06%** | 98,21% | 98,23% regiões |
-| Backend (`shape-guesser`) | `cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only` | **95,65%** | 96,15% | 92,83% regiões |
-| Frontend | `npm run test:coverage` | **99,31%** | 98,87% | 97,57% branches (99,33% statements) |
+| `shape-ml` (núcleo de ML) | `cargo llvm-cov -p shape-ml --summary-only` | **99,07%** | — | 98,34% regiões |
+| Backend (`shape-guesser`) | `cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only` | **95,61%** | 96,55% | 92,71% regiões |
+| Frontend | `npm run test:coverage` | **99,31%** | 99,03% | 97,70% branches (99,34% statements) |
 
 A meta era ≥ 90% de linhas em cada camada, e o CI (`.github/workflows/ci.yml`) falha abaixo disso.
 
@@ -1068,14 +1068,88 @@ validação**. Roteiro sugerido: abrir `http://127.0.0.1:8000`, permitir a câme
   técnica por vez, sem interações; SGD sem ajuste próprio de lr.
 - **A busca não melhorou o teste.** Ela venceu na validação, mas a config manual ficou 0,27 p.p.
   acima no teste (dentro do ruído; possível leve sobreajuste à validação, seção 7.3).
-- **Uma mão, um usuário.** Câmeras 16:9 são recortadas para 4:3, e nesse caso a área ativa tracejada
-  é aproximada.
+- **Uma mão, um usuário.** Câmeras 16:9 são recortadas para 4:3 (o cursor usa o mesmo recorte do vídeo
+  visível desde a v2).
+- **Formas encostadas viram uma só.** O agrupamento (seção 12.3) junta traços a menos de 15% do
+  tamanho da forma; duas formas desenhadas quase se tocando são classificadas como um desenho só.
+- **Gesto de mão aberta calibrado em landmarks sintéticos.** Os limiares (dedos esticados 1,15×,
+  abertura 0,7× a palma) ainda precisam ser conferidos com mãos e câmeras diferentes.
+
+### 12.3 Teste com mão real: diagnóstico e correções (16/12/2026)
+
+**O que o teste real mostrou.** Desenhando com a mão na webcam, o aluno desenhou um quadrado, um
+triângulo e um círculo e o app respondeu **"triângulo" para tudo**. Também ficou faltando um jeito
+de limpar a lousa sem tirar a mão da frente da câmera.
+
+**Por que não saímos retreinando.** A reação instintiva seria "o modelo é ruim, vamos treinar mais".
+Mas o modelo acerta 96–100% no teste sintético; se ele erra na vida real, a primeira pergunta é
+**o que chega até ele de diferente**. Retreinar sem saber a causa é chute caro, e pode até piorar.
+
+**Como diagnosticamos: teste de estresse.** Escrevemos um gerador de desenhos "à mão"
+**independente** do gerador de treino (outro código, outra seed) e aplicamos, uma de cada vez, as
+distorções que uma webcam provoca. É a mesma lógica da ablação (seção 8), só que nas **entradas**
+em vez das técnicas. O comando é reproduzível:
+
+```bash
+cargo run -p shape-ml --release -- robustness --model models/model.json --out models/robustness.json
+```
+
+| Cenário (100 desenhos por classe) | Antes (v1) | Depois (v2) |
+|---|---|---|
+| Limpo, poucos pontos (16), câmera 16:9, overshoot, 50% desenhado | 100% | 100% |
+| Tremor de 6 px | 98,3% | 98,3% |
+| Ganchos no início/fim (a pinça fechando) | 99,7% | 99,7% |
+| Traço quebrado em 4 (pinça piscando) | 100% | 99,7% |
+| **Um risquinho solto longe da forma** | **41,0%** | **100%** |
+| **Três formas na mesma lousa** (formas rotuladas certo) | **33,3%** | **100%** |
+
+![Robustez v1 vs v2](models/robustness.svg)
+
+**A causa.** O modelo aguenta bem tremor, ganchos e traço quebrado. O que o derruba são duas
+situações em que o **pré-processamento** entrega uma imagem que ele nunca viu:
+
+1. **Risco solto.** O `rasterize` enquadra *todos* os pontos na grade 28×28 (seção 5.1). Um
+   "clique" acidental da pinça longe do desenho estica a caixa envolvente, e a forma de verdade
+   encolhe para um borrão num canto. Para o modelo, um borrão pequeno parece um triângulo.
+2. **Várias formas.** O modelo foi treinado com **uma** forma por imagem. Três formas juntas
+   são uma imagem fora da distribuição de treino, e ele respondia sempre "triângulo".
+
+Isso explica exatamente o sintoma do teste real.
+
+**As correções, e por que cada uma.**
+
+| Correção | Onde | Para que serve |
+|---|---|---|
+| **Agrupamento de traços em formas** (*union-find*): traços cujas caixas ficam a menos de 15% do tamanho do maior deles pertencem à mesma forma | `crates/shape-ml/src/segment.rs` | Cada forma da lousa é classificada **sozinha**, com o mesmo `rasterize` e o mesmo modelo. O palpite principal é o da forma que está sendo desenhada agora |
+| **Descarte de ruído**: grupos pequenos (< 20% do maior) ou com < 3 pontos são ignorados, exceto o que está sendo desenhado | `segment.rs` | O risquinho solto não estica mais o enquadramento. A forma atual nunca é descartada, porque ela começa pequena |
+| **Anti-flicker da pinça**: traço de mão com menos de 6 px é descartado; se a pinça reabre e fecha em ≤ 150 ms perto do fim do traço, o traço continua | `resources/js/lib/pinch-flicker.ts` | Ataca o ruído na origem, antes de chegar ao servidor |
+| **Recorte da câmera 16:9**: o cursor usa o mesmo recorte do vídeo exibido | `resources/js/lib/geometry.ts` | Antes, numa webcam 16:9, a área tracejada não batia com o vídeo e a borda da lousa ficava fora da imagem visível |
+| **Gesto "mão aberta" para limpar**: mão espalmada por 1 s, com anel de progresso | `resources/js/lib/palm.ts` | Limpar sem teclado. Pede os 5 dedos esticados e afastados (polegar longe do indicador), então a mão aberta normal entre um traço e outro **não** dispara. O segundo de espera e o anel evitam limpar sem querer |
+
+**Por que corrigir no pipeline e não no modelo.** O problema não era falta de capacidade do modelo
+(ele já acerta as formas quando elas chegam limpas), e sim **dados de entrada fora da distribuição**.
+Corrigir a entrada resolve a causa e **mantém válidos todos os números das seções 6 a 9**: os pesos
+(`models/model.json`) e as métricas são byte a byte os mesmos.
+
+**O compromisso do agrupamento.** A distância de 15% foi escolhida medindo os dois lados:
+
+- Se a folga for **maior** (testamos 2 × 15%), riscos soltos próximos grudam na forma: o risco solto
+  fica em 90%.
+- Se for **menor**, traços quebrados da mesma forma viram formas separadas.
+
+Com 15%, o risco solto vai a 100% e o custo é 1 traço quebrado em 300 (99,7%). Uma consequência
+documentada é que **formas encostadas viram uma só**.
+
+**O que isso ainda não prova.** Os cenários de estresse são **simulações** das distorções que
+imaginamos. A medida definitiva continua sendo o roteiro com mão real da seção 12.1. O próximo passo
+natural é um modo de coleta: desenhos reais rotulados, usados primeiro para **medir** e só depois,
+se necessário, para treinar.
 
 ---
 
 ## 13. Próximos passos
 
-1. **Coletar desenhos reais** com a pinça (a própria app pode gravar os traços) e medir o domain gap;
+1. **Coletar desenhos reais** com a pinça (um "modo coleta" na própria app) e medir o domain gap;
    usar esses dados para calibrar o gerador ou para ajuste fino.
 2. **Classe "outro"** (ou um limiar de confiança) para rabiscos que não são nenhuma das formas.
 3. **Usar a ordem dos pontos:** features de ângulo/curvatura ao longo do traço ou um modelo

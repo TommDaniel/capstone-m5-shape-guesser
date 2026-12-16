@@ -93,9 +93,14 @@ em [`crates/shape-ml/README.md`](crates/shape-ml/README.md#como-reproduzir).
 |---|---|
 | Desenhar com a mão | Junte **polegar e indicador** (pinça fechada) e mova a mão. Para "levantar a caneta", afaste os dedos |
 | Desenhar sem câmera | Arraste com **mouse**, **dedo** ou **caneta** sobre a lousa |
-| Limpar | Tecla **C** ou **Esc**, ou o botão *Limpar lousa* |
+| Limpar | **Mão aberta** (5 dedos esticados e afastados) por 1 s, tecla **C** ou **Esc**, ou o botão *Limpar lousa* |
 | Desfazer o último traço | Tecla **Z** (ou Ctrl/⌘+Z), ou o botão *Desfazer* |
 | Modo de teste sem câmera | `http://127.0.0.1:8000/?tracker=fake`: a mão é simulada por `window.__fakeHand` (usado nos testes automáticos) |
+
+**Várias formas de uma vez:** desenhe formas separadas na lousa e cada uma ganha a própria etiqueta
+("Círculo 97%"). O painel mostra a forma que você está desenhando agora e a lista "Formas na lousa".
+Riscos pequenos e soltos (a pinça fechando sem querer) são ignorados. Por que isso foi necessário:
+[Relatório §12.3](RELATORIO.md#123-teste-com-mão-real-diagnóstico-e-correções-16122026).
 
 O retângulo tracejado na webcam é a **área ativa**: ele corresponde à lousa inteira, para você
 alcançar as bordas sem levar a mão até a borda da câmera.
@@ -237,12 +242,12 @@ ser a mesma linha ou o mesmo "L". Explicação de cada métrica: [Relatório §9
 
 | Camada | Comando | Testes | Cobertura de linhas |
 |---|---|---|---|
-| Núcleo de ML | `cargo llvm-cov -p shape-ml --summary-only` | 83 | **99,06%** |
-| Backend (HTTP) | `cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only` | 26 | **95,65%** |
-| Frontend | `npm run test:coverage` | 84 | **99,31%** |
-| Ponta a ponta | `npm run test:e2e` (Playwright, Chromium, mão simulada) | 36 | — |
+| Núcleo de ML | `cargo llvm-cov -p shape-ml --summary-only` | 94 | **99,07%** |
+| Backend (HTTP) | `cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only` | 30 | **95,61%** |
+| Frontend | `npm run test:coverage` | 115 | **99,31%** |
+| Ponta a ponta | `npm run test:e2e` (Playwright, Chromium, mão simulada) | 41 | — |
 
-Medido em 15/12/2026 (rode `cargo llvm-cov clean --workspace` antes, para não misturar perfis
+Medido em 16/12/2026 (rode `cargo llvm-cov clean --workspace` antes, para não misturar perfis
 antigos). Também: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `npm run types:check` e `npm run check`, todos no CI (`.github/workflows/ci.yml`). Por que cada tipo
 de teste existe: [Relatório §11](RELATORIO.md#11-qualidade-e-testes).
@@ -259,7 +264,8 @@ capstone5/
 ├── models/                   # model.json, metrics.json, training_log.csv, gráficos SVG
 │   ├── tuning/               # busca de hiperparâmetros (trials.csv, summary.json, search.svg)
 │   ├── seeds/                # robustez a seeds (+ hand_picked/ para comparação)
-│   └── ablation/             # ablação (seed 42 e multiseed/)
+│   ├── ablation/             # ablação (seed 42 e multiseed/)
+│   └── robustness.{json,svg} # teste de estresse v1 vs v2 (riscos soltos, várias formas)
 ├── src/                      # app Laravel for Rust (rotas, handlers, serviço Classifier)
 ├── tests/                    # testes HTTP do backend
 ├── resources/js/             # React: página, componentes, hooks, lib (pinça, One Euro, throttle…), tracking
@@ -278,7 +284,10 @@ Resumo (lista completa e roteiro de teste manual em [Relatório §12](RELATORIO.
 
 - **A pinça foi validada com uma mão simulada** e com a câmera falsa do Chromium; o teste com uma mão
   real é o passo final de validação, a fazer pelo aluno.
-- **Só dados sintéticos:** em uso real, espere acurácia menor que a do teste.
+- **Só dados sintéticos:** em uso real, espere acurácia menor que a do teste. O teste com mão real
+  revelou riscos soltos e várias formas na lousa como causa dos erros; isso foi corrigido no
+  pipeline, com evidência no teste de estresse `shape-ml robustness` ([Relatório §12.3](RELATORIO.md#123-teste-com-mão-real-diagnóstico-e-correções-16122026)).
+- **Formas encostadas viram uma só** (o agrupamento usa uma folga de 15% do tamanho).
 - **Quadrado ↔ triângulo** são ambíguos com 20–40% do traço.
 - **Sem classe "outro":** qualquer rabisco recebe um dos três rótulos.
 - **Losangos** (quadrado a 45°) estão fora da distribuição de treino.

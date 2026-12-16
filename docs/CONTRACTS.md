@@ -123,6 +123,72 @@ Props: `{ model: <mesmo JSON de GET /api/model> | null }`.
 - `data-testid` estáveis: `webcam-canvas`, `board-canvas`, `prediction-label`, `prediction-confidence`,
   `prob-circle`, `prob-square`, `prob-triangle`, `clear-button`, `tracker-status`, `pinch-indicator`.
 
+## v2 — Lousa com várias formas, filtro de ruído e gesto "mão aberta" (feedback do teste real)
+
+Diagnóstico (teste de estresse com o modelo atual): o MLP aguenta tremor, poucos pontos, câmera
+16:9, ganchos, overshoot e traço quebrado (98–100%), mas **um risco solto longe do desenho** derruba
+a acurácia para 47% e **três formas na mesma lousa** viram sempre "triangle". O problema é o que
+chega ao modelo, não o modelo. Correção no pipeline, **sem retreinar** (pesos e métricas iguais).
+
+### `shape_ml::segment` (novo módulo público, crate `shape-ml`)
+
+```rust
+pub struct BBox { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub struct ShapeGroup { pub strokes: Vec<usize>, pub bbox: BBox, pub points: usize, pub current: bool }
+pub struct BoardGuess { pub group: ShapeGroup, pub prediction: Option<Prediction> }
+pub fn group_strokes(strokes: &[Stroke]) -> Vec<ShapeGroup>;          // ordem: pelo 1º traço de cada grupo
+pub fn classify_board(model: &Model, strokes: &[Stroke]) -> Vec<BoardGuess>;
+```
+- Agrupamento (union-find): traços i, j juntam se a distância entre as bboxes (em x e em y) é
+  ≤ `GROUP_GAP = 0.15 × max(lado maior de i, lado maior de j)` (+ `1e-3` absoluto). Transitivo.
+- `current = true` no grupo que contém o **último** traço não vazio (o que o usuário está desenhando).
+- Ruído: um grupo **não-current** é descartado se `lado maior da bbox < NOISE_FRACTION (0.2) ×` lado maior
+  do maior grupo **ou** `points < MIN_POINTS`. O grupo current **nunca** é descartado (a forma começa pequena).
+- Cada grupo é classificado com o `classify` de sempre (mesmo `rasterize`) usando só os seus traços.
+- `classify` (assinatura antiga) **não muda**.
+
+### `POST /api/predict` — resposta ganha `shapes` (campos antigos mantidos)
+
+```json
+{
+  "label": "circle", "confidence": 0.97, "probabilities": {"circle":0.97,"square":0.02,"triangle":0.01},
+  "points": 140, "latency_ms": 0.8,
+  "shapes": [
+    { "label": "square", "confidence": 0.99, "probabilities": {...},
+      "bbox": {"x": 40.0, "y": 50.0, "width": 120.0, "height": 118.0},
+      "strokes": [0], "points": 70, "current": false },
+    { "label": "circle", "confidence": 0.97, "probabilities": {...},
+      "bbox": {...}, "strokes": [2], "points": 70, "current": true }
+  ]
+}
+```
+- `label/confidence/probabilities` do topo = os do grupo `current` (o que está sendo desenhado).
+- `points` do topo = total de pontos recebidos (como antes). `strokes` = índices nos traços **não vazios** recebidos.
+- Sem tinta suficiente: `shapes` pode ser `[]` ou ter o current com `label: null`; topo igual ao v1 (`label: null`).
+- `bbox` no **mesmo sistema de coordenadas do request** (px lógicos da lousa 640×480).
+
+### CLI `shape-ml robustness`
+
+`cargo run -p shape-ml --release -- robustness --model models/model.json --out models/robustness.json`
+Gera formas "à mão" por um gerador **independente** do de treino (seed fixa) em cenários
+(limpo, poucos pontos, tremor, câmera 16:9, ganchos, overshoot, risco solto, traço quebrado, 50% desenhado,
+três formas na lousa) e reporta acurácia por cenário/classe para `classify` (v1) e `classify_board`
+(grupo current / todas as formas). Saída JSON + `models/robustness.svg` (barras v1 vs v2).
+
+### Frontend v2
+
+- **Gesto "mão aberta" = limpar lousa**: mão espalmada (polegar, indicador, médio, anelar, mínimo esticados
+  e afastados; razão polegar–indicador `> 1.0`) mantida por **1000 ms** sem pinça → `clear`. Mostra progresso
+  (anel/barra) enquanto segura; só rearma depois que a mão deixa de estar espalmada ou some.
+  `data-testid="palm-clear-progress"` (atributo `data-progress` 0–1). Pose "aberta" normal (pinça solta,
+  razão ~0.8) **não** dispara.
+- **Anti-flicker da pinça**: traço de mão com comprimento < 6 px lógicos ao soltar é descartado; se a pinça
+  fechar de novo em ≤ 150 ms a ≤ 30 px do fim do traço anterior, continua o mesmo traço.
+- **Rótulos na lousa**: para cada item de `shapes`, retângulo tracejado na bbox + etiqueta "Círculo 97%"
+  (grupo current destacado). Painel mostra o current e uma lista "Formas na lousa".
+  `data-testid`: `board-shapes` (lista, itens `board-shape-<i>` com `data-label`).
+- Fake hand: `__fakeHand.palmAt(x, y)` / `palmAtBoard(x, y)` → landmarks de mão espalmada.
+
 ## Qualidade
 
 - Cobertura ≥ 90% (linhas) em cada parte: Rust via `cargo llvm-cov`, TS via Vitest + coverage v8.

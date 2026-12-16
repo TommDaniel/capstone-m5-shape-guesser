@@ -8,6 +8,7 @@ const result = (label: PredictionResult['label']): PredictionResult => ({
     probabilities: { circle: 0.9, square: 0.05, triangle: 0.05 },
     points: 10,
     latencyMs: 1,
+    shapes: [],
 });
 
 function deferred<T>() {

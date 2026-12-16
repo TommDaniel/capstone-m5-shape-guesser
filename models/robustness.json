@@ -1,0 +1,296 @@
+{
+  "model": "models/model.json",
+  "samples_per_class": 100,
+  "scenarios": [
+    {
+      "description": "60 pontos, tremor de 1 px",
+      "key": "clean",
+      "metric": "current_group",
+      "title": "limpo",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "16 pontos no contorno inteiro",
+      "key": "few_points",
+      "metric": "current_group",
+      "title": "poucos pontos",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "ruído gaussiano de 6 px em cada ponto",
+      "key": "jitter",
+      "metric": "current_group",
+      "title": "tremor 6 px",
+      "v1": {
+        "accuracy": 0.9833,
+        "correct": 295,
+        "per_class": {
+          "circle": 0.95,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 0.9833,
+        "correct": 295,
+        "per_class": {
+          "circle": 0.95,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "x multiplicado por 0,75 (aspecto da câmera ≠ lousa)",
+      "key": "squash",
+      "metric": "current_group",
+      "title": "câmera 16:9",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "gancho de 25 px no início e no fim do traço",
+      "key": "hooks",
+      "metric": "current_group",
+      "title": "ganchos",
+      "v1": {
+        "accuracy": 0.9967,
+        "correct": 299,
+        "per_class": {
+          "circle": 1.0,
+          "square": 0.99,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 0.9967,
+        "correct": 299,
+        "per_class": {
+          "circle": 1.0,
+          "square": 0.99,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "passa do ponto de partida e redesenha 25% do contorno",
+      "key": "overshoot",
+      "metric": "current_group",
+      "title": "overshoot",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "um risco curto (2 pontos) longe do desenho, feito antes da forma",
+      "key": "stray",
+      "metric": "current_group",
+      "title": "risco solto",
+      "v1": {
+        "accuracy": 0.41,
+        "correct": 123,
+        "per_class": {
+          "circle": 0.07,
+          "square": 0.16,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "contorno em 4 traços, com uma falha de 2 pontos entre eles",
+      "key": "broken",
+      "metric": "current_group",
+      "title": "traço quebrado",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 0.9967,
+        "correct": 299,
+        "per_class": {
+          "circle": 0.99,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "description": "só a primeira metade do contorno",
+      "key": "half",
+      "metric": "current_group",
+      "title": "50% desenhado",
+      "v1": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    },
+    {
+      "current_group": {
+        "v1": {
+          "accuracy": 0.45,
+          "correct": 45,
+          "per_class": {
+            "circle": 0.0,
+            "square": 0.0,
+            "triangle": 1.0
+          },
+          "total": 100
+        },
+        "v2": {
+          "accuracy": 1.0,
+          "correct": 100,
+          "per_class": {
+            "circle": 1.0,
+            "square": 1.0,
+            "triangle": 1.0
+          },
+          "total": 100
+        }
+      },
+      "description": "círculo, quadrado e triângulo lado a lado (ordem sorteada); métrica = formas rotuladas certo",
+      "key": "three_shapes",
+      "metric": "all_shapes",
+      "title": "três formas na lousa",
+      "v1": {
+        "accuracy": 0.3333,
+        "correct": 100,
+        "per_class": {
+          "circle": 0.0,
+          "square": 0.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      },
+      "v2": {
+        "accuracy": 1.0,
+        "correct": 300,
+        "per_class": {
+          "circle": 1.0,
+          "square": 1.0,
+          "triangle": 1.0
+        },
+        "total": 300
+      }
+    }
+  ],
+  "seed": 7,
+  "segment": {
+    "group_gap": 0.15000000596046448,
+    "min_points": 3,
+    "noise_fraction": 0.20000000298023224
+  },
+  "v1": "classify(lousa inteira)",
+  "v2": "classify_board(grupo atual; em three_shapes, cada forma)"
+}

@@ -1,4 +1,4 @@
-import { landmarksAt, landmarksAtBoard } from '../lib/fake-hand';
+import { landmarksAt, landmarksAtBoard, palmAt, palmAtBoard } from '../lib/fake-hand';
 import { LANDMARK_COUNT, type HandFrame, type HandLandmark, type HandTracker } from './types';
 
 export interface FakeHandApi {
@@ -8,6 +8,10 @@ export interface FakeHandApi {
     landmarksAt(x: number, y: number, pinched: boolean): HandLandmark[];
     /** Helper: synthetic landmarks whose cursor lands on logical board px (x, y) in 640×480. */
     landmarksAtBoard(x: number, y: number, pinched: boolean): HandLandmark[];
+    /** Helper: open palm (all fingers spread, thumb–index ratio ≈ 1.3) at normalized camera (x, y). */
+    palmAt(x: number, y: number): HandLandmark[];
+    /** Helper: open palm whose cursor lands on logical board px (x, y). Held 1 s, it clears the board. */
+    palmAtBoard(x: number, y: number): HandLandmark[];
 }
 
 declare global {
@@ -53,6 +57,8 @@ export class FakeHandTracker implements HandTracker {
             },
             landmarksAt: (x, y, pinched) => landmarksAt({ x, y }, pinched),
             landmarksAtBoard: (x, y, pinched) => landmarksAtBoard({ x, y }, pinched),
+            palmAt: (x, y) => palmAt({ x, y }),
+            palmAtBoard: (x, y) => palmAtBoard({ x, y }),
         };
         this.api = api;
         this.target.__fakeHand = api;

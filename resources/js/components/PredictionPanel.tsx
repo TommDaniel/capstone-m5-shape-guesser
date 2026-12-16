@@ -1,4 +1,5 @@
 import type { PredictionState } from '@/hooks/usePrediction';
+import type { BoardShape } from '@/lib/api';
 import { EMPTY_LABEL, formatPercent, SHAPE_LABELS } from '@/lib/shapes';
 import { ProbabilityBars } from './ProbabilityBars';
 
@@ -89,9 +90,40 @@ export function PredictionPanel({
                 )}
             </div>
 
+            <BoardShapes shapes={result?.shapes ?? []} />
+
             <p className="sr-only" aria-live="polite">
                 {announce}
             </p>
         </section>
+    );
+}
+
+function BoardShapes({ shapes }: { shapes: readonly BoardShape[] }) {
+    return (
+        <div className="grid gap-2 border-t border-rule pt-4">
+            <h3 className="text-sm font-medium tracking-wide text-graphite uppercase">Formas na lousa</h3>
+            <ol data-testid="board-shapes" data-count={shapes.length} className="grid gap-1">
+                {shapes.map((shape, i) => (
+                    <li
+                        key={i}
+                        data-testid={`board-shape-${i}`}
+                        data-label={shape.label ?? 'none'}
+                        data-current={shape.current}
+                        className={`flex items-baseline gap-3 ${shape.current ? 'text-ink' : 'text-graphite'}`}
+                    >
+                        <span className="w-5 font-mono text-xs tabular-nums">{i + 1}.</span>
+                        <span className={shape.current ? 'font-medium' : ''}>
+                            {shape.label ? SHAPE_LABELS[shape.label] : KEEP_DRAWING_LABEL}
+                        </span>
+                        {shape.label && (
+                            <span className="font-mono text-sm tabular-nums">{formatPercent(shape.confidence)}</span>
+                        )}
+                        {shape.current && <span className="text-xs text-accent">atual</span>}
+                    </li>
+                ))}
+            </ol>
+            {shapes.length === 0 && <p className="text-sm text-graphite italic">Nenhuma forma ainda.</p>}
+        </div>
     );
 }

@@ -4,6 +4,7 @@ use std::time::Instant;
 use laravel::prelude::*;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use serde::Serialize;
+use shape_ml::segment::{BBox, BoardGuess};
 use shape_ml::{Point, Prediction, Shape, Stroke};
 
 use crate::services::classifier::{Classifier, ModelUnavailable};
@@ -25,13 +26,32 @@ pub struct PointInput {
     pub y: f64,
 }
 
+/// The response: the shape being drawn right now, plus every shape on the board.
 #[derive(Debug, Serialize)]
 pub struct Guess {
+    #[serde(flatten)]
+    pub scores: Scores,
+    pub points: usize,
+    pub latency_ms: f64,
+    pub shapes: Vec<BoardShape>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Scores {
     pub label: Option<Shape>,
     pub confidence: f32,
     pub probabilities: BTreeMap<&'static str, f32>,
+}
+
+/// One shape on the board; `strokes` index the non-empty strokes of the request.
+#[derive(Debug, Serialize)]
+pub struct BoardShape {
+    #[serde(flatten)]
+    pub scores: Scores,
+    pub bbox: BBox,
+    pub strokes: Vec<usize>,
     pub points: usize,
-    pub latency_ms: f64,
+    pub current: bool,
 }
 
 pub async fn store(
@@ -42,14 +62,15 @@ pub async fn store(
     let points = strokes.iter().map(Vec::len).sum();
 
     let started = Instant::now();
-    let prediction = classifier.classify(&strokes)?;
+    let board = classifier.classify_board(&strokes)?;
     let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
 
-    let guess = Guess::new(prediction.as_ref(), points, latency_ms);
+    let guess = Guess::new(&board, points, latency_ms);
     tracing::info!(
-        label = guess.label.map_or("none", Shape::as_str),
-        confidence = guess.confidence,
+        label = guess.scores.label.map_or("none", Shape::as_str),
+        confidence = guess.scores.confidence,
         points,
+        shapes = guess.shapes.len(),
         latency_ms,
         "Shape predicted"
     );
@@ -79,7 +100,21 @@ impl PointInput {
 }
 
 impl Guess {
-    pub fn new(prediction: Option<&Prediction>, points: usize, latency_ms: f64) -> Self {
+    /// The top-level guess is the current shape's; with no current shape it is the empty guess.
+    pub fn new(board: &[BoardGuess], points: usize, latency_ms: f64) -> Self {
+        let current = board.iter().find(|guess| guess.group.current);
+
+        Self {
+            scores: Scores::new(current.and_then(|guess| guess.prediction.as_ref())),
+            points,
+            latency_ms: (latency_ms * 1000.0).round() / 1000.0,
+            shapes: board.iter().map(BoardShape::new).collect(),
+        }
+    }
+}
+
+impl Scores {
+    pub fn new(prediction: Option<&Prediction>) -> Self {
         let probabilities = Shape::ALL
             .iter()
             .enumerate()
@@ -90,8 +125,18 @@ impl Guess {
             label: prediction.map(|p| p.label),
             confidence: prediction.map_or(0.0, Prediction::confidence),
             probabilities,
-            points,
-            latency_ms: (latency_ms * 1000.0).round() / 1000.0,
+        }
+    }
+}
+
+impl BoardShape {
+    fn new(guess: &BoardGuess) -> Self {
+        Self {
+            scores: Scores::new(guess.prediction.as_ref()),
+            bbox: guess.group.bbox,
+            strokes: guess.group.strokes.clone(),
+            points: guess.group.points,
+            current: guess.group.current,
         }
     }
 }

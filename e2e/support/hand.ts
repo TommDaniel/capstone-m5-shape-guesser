@@ -12,6 +12,8 @@ interface FakeHandApi {
     emit(landmarks: Landmark[] | null): void;
     landmarksAt(x: number, y: number, pinched: boolean): Landmark[];
     landmarksAtBoard(x: number, y: number, pinched: boolean): Landmark[];
+    palmAt(x: number, y: number): Landmark[];
+    palmAtBoard(x: number, y: number): Landmark[];
 }
 
 type FakeWindow = Window & { __fakeHand?: FakeHandApi };
@@ -63,6 +65,29 @@ export async function hold(page: Page, point: Pt, pinched: boolean, frames = 3):
 /** Releases the pinch (open hand) at the given point → stroke ends → final prediction. */
 export async function release(page: Page, at: Pt): Promise<void> {
     await hold(page, at, false, 3);
+}
+
+/** Holds an open, spread palm (the "clear board" gesture) at `point` for `ms` at frame cadence. */
+export async function holdPalm(page: Page, point: Pt, ms: number, frameMs = FRAME_MS): Promise<void> {
+    await page.evaluate(
+        async ({ point, ms, frameMs }) => {
+            const hand = (window as FakeWindow).__fakeHand;
+            if (!hand) {
+                throw new Error('window.__fakeHand is not available');
+            }
+            const end = performance.now() + ms;
+            while (performance.now() < end) {
+                hand.emit(hand.palmAtBoard(point.x, point.y));
+                await new Promise((resolve) => setTimeout(resolve, frameMs));
+            }
+        },
+        { point, ms, frameMs },
+    );
+}
+
+/** Moves the open (non-pinching) hand to `point` and lets the cursor filter settle there. */
+export async function hover(page: Page, point: Pt, frames = 8): Promise<void> {
+    await hold(page, point, false, frames);
 }
 
 /** Emits "no hand" frames. */

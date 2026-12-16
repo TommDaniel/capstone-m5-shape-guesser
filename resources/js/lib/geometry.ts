@@ -32,6 +32,35 @@ export function cameraToBoard(point: Point, margin: number): Point {
     };
 }
 
+/** Aspect ratio of the board and of both canvases (4:3). */
+export const VIEW_ASPECT = BOARD_WIDTH / BOARD_HEIGHT;
+
+/**
+ * The webcam canvas shows the video "cover"-fitted into 4:3, so a 16:9 camera loses its left and
+ * right edges. Re-normalizes a camera point to that visible crop, so the cursor follows what the
+ * user actually sees (and the dashed active region drawn on it) instead of the full sensor frame.
+ */
+export function cameraToView(point: Point, sourceAspect: number, viewAspect = VIEW_ASPECT): Point {
+    if (!Number.isFinite(sourceAspect) || sourceAspect <= 0 || Math.abs(sourceAspect - viewAspect) < 1e-6) {
+        return point;
+    }
+    if (sourceAspect > viewAspect) {
+        const visible = viewAspect / sourceAspect;
+        return { x: (point.x - (1 - visible) / 2) / visible, y: point.y };
+    }
+    const visible = sourceAspect / viewAspect;
+    return { x: point.x, y: (point.y - (1 - visible) / 2) / visible };
+}
+
+/** Length of a polyline. */
+export function pathLength(points: readonly Point[]): number {
+    let total = 0;
+    for (let i = 1; i < points.length; i++) {
+        total += distance(points[i - 1], points[i]);
+    }
+    return total;
+}
+
 /** Converts a client (viewport) position into logical board coordinates given the canvas rect. */
 export function clientToBoard(
     clientX: number,

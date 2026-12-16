@@ -277,8 +277,9 @@
   <a href="#frontend">13 · React</a>
   <a href="#qualidade">14 · Qualidade</a>
   <a href="#decisoes">15 · Decisões</a>
-  <a href="#limitacoes">16 · Limitações</a>
-  <a href="#glossario">17 · Glossário</a>
+  <a href="#maoreal">16 · Teste com mão real</a>
+  <a href="#limitacoes">17 · Limitações</a>
+  <a href="#glossario">18 · Glossário</a>
 </nav>
 
 <div class="wrap">
@@ -423,10 +424,11 @@ cargo run -- serve        <span class="cm"># http://127.0.0.1:8000</span>
 2. <span class="fn">toPayload</span>          — tira traços vazios, ≤ 64 traços, ≤ 4096 pontos
 3. <span class="fn">Predictor.request</span>  — aborta a anterior (AbortController), seq++
 4. <span class="fn">POST /api/predict</span>  — Valid&lt;NewPrediction&gt; (422 se inválido)
-5. <span class="fn">Classifier</span>         — singleton → shape_ml::classify
-6. <span class="fn">rasterize</span>          — bbox → escala → centraliza → 28×28
-7. <span class="fn">Model::predict</span>     — Dense·ReLU·Dense·ReLU·Dense → softmax
-8. <span class="fn">UI</span>                 — descarta se seq antiga; senão atualiza rótulo + barras
+5. <span class="fn">Classifier</span>         — singleton → shape_ml::segment::classify_board
+6. <span class="fn">group_strokes</span>      — agrupa traços em formas, descarta riscos soltos
+7. <span class="fn">rasterize</span>          — por forma: bbox → escala → centraliza → 28×28
+8. <span class="fn">Model::predict</span>     — Dense·ReLU·Dense·ReLU·Dense → softmax
+9. <span class="fn">UI</span>                 — descarta se seq antiga; senão rótulo + barras + etiquetas na lousa
 <span class="cm"># traço terminou → throttle.cancel() + request imediato (palpite final)</span></code></pre></div></div>
       <div id="tab-json" class="tab-panel"><div class="card">
         <p>Request (coordenadas no espaço lógico 640×480 da lousa, arredondadas a 0,1 px):</p>
@@ -435,7 +437,11 @@ cargo run -- serve        <span class="cm"># http://127.0.0.1:8000</span>
         <p>Response 200:</p>
 <pre><code>{ <span class="kw">"label"</span>: <span class="tok">"circle"</span>, <span class="kw">"confidence"</span>: 0.91,
   <span class="kw">"probabilities"</span>: { <span class="kw">"circle"</span>: 0.91, <span class="kw">"square"</span>: 0.06, <span class="kw">"triangle"</span>: 0.03 },
-  <span class="kw">"points"</span>: 57, <span class="kw">"latency_ms"</span>: 0.42 }
+  <span class="kw">"points"</span>: 57, <span class="kw">"latency_ms"</span>: 0.42,
+  <span class="kw">"shapes"</span>: [ { <span class="kw">"label"</span>: <span class="tok">"circle"</span>, <span class="kw">"confidence"</span>: 0.91, <span class="kw">"probabilities"</span>: {…},
+                <span class="kw">"bbox"</span>: {<span class="kw">"x"</span>: 270, <span class="kw">"y"</span>: 90, <span class="kw">"width"</span>: 110, <span class="kw">"height"</span>: 104},
+                <span class="kw">"strokes"</span>: [0], <span class="kw">"points"</span>: 57, <span class="kw">"current"</span>: true } ] }
+<span class="cm"># topo = forma "current" (a que está sendo desenhada); shapes = uma entrada por forma na lousa</span>
 <span class="cm"># &lt; 3 pontos → label: null, confidence 0, probabilidades 0 (UI: "Continue desenhando…")</span></code></pre>
         <p class="hint">Valores ilustrativos do contrato (<code>docs/CONTRACTS.md</code>).</p>
       </div></div>
@@ -955,7 +961,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
     <table>
       <tr><th>Rota</th><th>Handler</th><th>O que faz</th></tr>
       <tr><td class="mono">GET /</td><td class="mono">shape_guesser::show</td><td>Página Inertia <code>ShapeGuesser</code> com a prop <code>model</code> (métricas ou <code>null</code>)</td></tr>
-      <tr><td class="mono">POST /api/predict</td><td class="mono">predictions::store</td><td>Valida → classifica → <code>{label, confidence, probabilities, points, latency_ms}</code></td></tr>
+      <tr><td class="mono">POST /api/predict</td><td class="mono">predictions::store</td><td>Valida → agrupa em formas → classifica cada uma → <code>{label, confidence, probabilities, points, latency_ms, shapes}</code></td></tr>
       <tr><td class="mono">GET /api/model</td><td class="mono">model::show</td><td><code>metrics.json</code> + <code>classes</code> (503 se faltar)</td></tr>
       <tr><td class="mono">GET /up</td><td class="mono">framework</td><td>Health check</td></tr>
     </table>
@@ -1027,10 +1033,10 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
     </div>
     <table>
       <tr><th>Camada</th><th>Comando</th><th>Testes</th><th>Linhas</th></tr>
-      <tr><td>ML (<code>shape-ml</code>)</td><td class="mono">cargo llvm-cov -p shape-ml --summary-only</td><td class="num">83</td><td class="num"><b>99,06%</b></td></tr>
-      <tr><td>Backend</td><td class="mono">cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only</td><td class="num">26</td><td class="num"><b>95,65%</b></td></tr>
-      <tr><td>Frontend</td><td class="mono">npm run test:coverage</td><td class="num">84</td><td class="num"><b>99,31%</b></td></tr>
-      <tr><td>E2E</td><td class="mono">npm run test:e2e</td><td class="num">36</td><td>Playwright (Chromium) contra o app real, ~24 s</td></tr>
+      <tr><td>ML (<code>shape-ml</code>)</td><td class="mono">cargo llvm-cov -p shape-ml --summary-only</td><td class="num">94</td><td class="num"><b>99,07%</b></td></tr>
+      <tr><td>Backend</td><td class="mono">cargo llvm-cov --package shape-guesser --ignore-filename-regex 'crates/' --summary-only</td><td class="num">30</td><td class="num"><b>95,61%</b></td></tr>
+      <tr><td>Frontend</td><td class="mono">npm run test:coverage</td><td class="num">115</td><td class="num"><b>99,31%</b></td></tr>
+      <tr><td>E2E</td><td class="mono">npm run test:e2e</td><td class="num">41</td><td>Playwright (Chromium) contra o app real, ~30 s</td></tr>
     </table>
     <div class="grid grid-3">
       <div class="card"><h4>ML</h4><p>Gradient check (Dense, ReLU, CE, modelo inteiro, inclusive com dropout), Adam e SGD convergindo, invariâncias do <code>rasterize</code>, gerador, early stopping, busca/seeds/ablação com 1 ou várias threads (mesmos resultados), determinismo byte a byte, CLI.</p></div>
@@ -1062,10 +1068,46 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
 
   <hr class="rule">
 
+  <!-- ============ 16 MÃO REAL ============ -->
+  <section id="maoreal" class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">16</span>
+      <h2 class="sec-title">Teste com mão real: diagnóstico antes de corrigir</h2>
+      <p class="sec-desc">No primeiro teste com a webcam, o quadrado, o triângulo e o círculo saíram todos como <strong>"triângulo"</strong>. Em vez de retreinar no escuro, medimos <em>o que chegava</em> ao modelo.</p>
+    </div>
+
+    <div class="callout blue">
+      <span class="t">Teste de estresse (<code>shape-ml robustness</code>)</span>
+      Um gerador de desenhos "à mão" <strong>independente</strong> do de treino aplica, uma por vez, as distorções da webcam. É uma ablação das <em>entradas</em>. Reproduza com <code>cargo run -p shape-ml --release -- robustness --model models/model.json --out models/robustness.json</code>.
+    </div>
+
+    <table>
+      <tr><th>Cenário (100 desenhos por classe)</th><th>Antes (v1)</th><th>Depois (v2)</th></tr>
+      <tr><td>Limpo, poucos pontos, câmera 16:9, overshoot, 50% desenhado</td><td class="num">100%</td><td class="num">100%</td></tr>
+      <tr><td>Tremor de 6 px</td><td class="num">98,3%</td><td class="num">98,3%</td></tr>
+      <tr><td>Ganchos no início/fim · traço quebrado em 4</td><td class="num">99,7% · 100%</td><td class="num">99,7% · 99,7%</td></tr>
+      <tr><td><b>Um risquinho solto longe da forma</b></td><td class="num"><b>41,0%</b></td><td class="num"><b>100%</b></td></tr>
+      <tr><td><b>Três formas na mesma lousa</b> (formas rotuladas certo)</td><td class="num"><b>33,3%</b></td><td class="num"><b>100%</b></td></tr>
+    </table>
+    <p><img src="models/robustness.svg" alt="Gráfico de barras: acurácia por cenário, v1 contra v2" style="max-width:100%"></p>
+
+    <div class="grid grid-2">
+      <div class="card"><h4>A causa</h4><p>O <code>rasterize</code> enquadra <strong>todos</strong> os pontos na grade 28×28. Um clique acidental da pinça longe do desenho estica a caixa, e a forma vira um borrão num canto. Três formas juntas são uma imagem que o modelo nunca viu. Nos dois casos ele respondia "triângulo". O modelo estava bom; a <strong>entrada</strong> estava fora da distribuição.</p></div>
+      <div class="card"><h4>Agrupamento (<code>segment.rs</code>)</h4><p><em>Union-find</em>: traços cujas caixas ficam a ≤ 15% do tamanho do maior se juntam numa forma. Grupos pequenos (&lt; 20% do maior ou &lt; 3 pontos) são ruído e são descartados, exceto a forma que está sendo desenhada, que começa pequena. Cada forma é classificada sozinha com o <strong>mesmo</strong> <code>rasterize</code> e o mesmo modelo.</p></div>
+      <div class="card"><h4>Por que não retreinar</h4><p>Corrigir a entrada ataca a causa e mantém <code>model.json</code> e todas as métricas das seções 08–10 <strong>byte a byte iguais</strong>. Retreinar sem diagnóstico seria um chute caro.</p></div>
+      <div class="card"><h4>O compromisso dos 15%</h4><p>Com folga maior (2 × 15%), riscos próximos grudavam na forma (risco solto: 90%). Com folga menor, traços quebrados virariam formas separadas. Com 15%: risco solto 100%, e 1 traço quebrado em 300 se separa (99,7%).</p></div>
+      <div class="card"><h4>Gesto "mão aberta" (<code>palm.ts</code>)</h4><p>Cinco dedos esticados e afastados, com o polegar longe do indicador (razão &gt; 1,0), segurados por <strong>1 s</strong>, limpam a lousa, com um anel de progresso. A mão aberta normal entre traços (razão ~0,8) não dispara, e o gesto só rearma depois que a mão fecha ou some.</p></div>
+      <div class="card"><h4>Anti-flicker e câmera 16:9</h4><p>Traço de mão com &lt; 6 px é descartado; pinça que reabre por ≤ 150 ms perto do fim continua o mesmo traço. Em webcams 16:9, o cursor agora usa o mesmo recorte do vídeo exibido, e a área tracejada bate com a imagem.</p></div>
+    </div>
+    <p class="hint">Na lousa, cada forma ganha um retângulo tracejado e uma etiqueta ("Círculo 97%"), e o painel lista as "Formas na lousa". Detalhes: <code>RELATORIO.md</code> §12.3, <code>docs/CONTRACTS.md</code> (v2), <code>docs/FRONTEND.md</code>.</p>
+  </section>
+
+  <hr class="rule">
+
   <!-- ============ 15 LIMITAÇÕES ============ -->
   <section id="limitacoes" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">16</span>
+      <span class="sec-num">17</span>
       <h2 class="sec-title">Limitações honestas</h2>
       <p class="sec-desc">O que este sistema <strong>não</strong> faz bem, e por quê.</p>
     </div>
@@ -1077,7 +1119,9 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
       <div class="card"><h4>Internet para a câmera</h4><p>O WASM e o modelo do MediaPipe vêm de CDN. Offline, só o mouse/toque funciona.</p></div>
       <div class="card"><h4>Latência HTTP</h4><p>Desprezível em localhost. Num servidor remoto, a sensação de tempo real depende da rede.</p></div>
       <div class="card"><h4>Laravel for Rust é beta</h4><p>As APIs da versão 0.3 podem mudar.</p></div>
-      <div class="card"><h4>Mão real ainda não testada</h4><p>A pinça foi validada com uma mão simulada (tracker falso no formato do MediaPipe) e com a câmera falsa do Chromium. O teste manual com uma mão de verdade é o passo final, com roteiro no <code>RELATORIO.md</code> §12.1.</p></div>
+      <div class="card"><h4>Mão real: medição ainda informal</h4><p>O teste com mão real revelou riscos soltos e várias formas como causa dos erros, corrigidos na <a href="#maoreal">seção 16</a>. Ainda falta uma medição sistemática com desenhos reais rotulados (roteiro no <code>RELATORIO.md</code> §12.1).</p></div>
+      <div class="card"><h4>Formas encostadas</h4><p>Traços a menos de 15% do tamanho da forma são agrupados. Duas formas quase se tocando viram um desenho só.</p></div>
+      <div class="card"><h4>Gesto calibrado em mão simulada</h4><p>Os limiares da mão aberta (dedos 1,15× esticados, abertura 0,7× a palma) vieram de landmarks sintéticos e proporções típicas; podem precisar de ajuste com outras mãos e câmeras.</p></div>
       <div class="card"><h4>Ruído estatístico</h4><p>Teste com 2.000 desenhos ⇒ ±0,8 p.p. (IC 95%); a seed de treino sozinha move ±0,13 p.p. A busca venceu na validação, mas não melhorou o teste. Diferenças de décimos não são significativas. O MLP também não vê a ordem nem a velocidade dos pontos.</p></div>
     </div>
   </section>
@@ -1087,7 +1131,7 @@ cargo run -p shape-ml --release -- evaluate --model models/model.json --data dat
   <!-- ============ 16 GLOSSÁRIO ============ -->
   <section id="glossario" class="reveal">
     <div class="sec-head">
-      <span class="sec-num">17</span>
+      <span class="sec-num">18</span>
       <h2 class="sec-title">Glossário: clique em cada termo</h2>
       <p class="sec-desc">Os termos sublinhados com pontilhado ao longo do texto levam para cá.</p>
     </div>

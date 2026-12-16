@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BoardCanvas } from '@/components/BoardCanvas';
 import { ModelCard } from '@/components/ModelCard';
+import { PalmClearIndicator } from '@/components/PalmClearIndicator';
 import { PinchIndicator } from '@/components/PinchIndicator';
 import { PredictionPanel } from '@/components/PredictionPanel';
 import { TrackerStatus } from '@/components/TrackerStatus';
@@ -11,6 +12,7 @@ import { useHandInput, type HandView } from '@/hooks/useHandInput';
 import { useHandTracker } from '@/hooks/useHandTracker';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePrediction } from '@/hooks/usePrediction';
+import type { BoardShape } from '@/lib/api';
 import type { Point } from '@/lib/geometry';
 import { ACTIVE_MARGIN } from '@/lib/hand-cursor';
 import { drawBoard, drawWebcam } from '@/lib/render';
@@ -44,6 +46,7 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
     const handRef = useRef<HandView>({ landmarks: null, pinched: false });
     const trackerRef = useRef<HandTracker | null>(null);
     const statusRef = useRef<Status>(mode === 'fake' ? 'fake' : 'loading');
+    const shapesRef = useRef<readonly BoardShape[]>([]);
 
     const prediction = usePrediction();
     const redrawBoardRef = useRef<() => void>(() => {});
@@ -63,7 +66,12 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
         }
         drawBoard(
             ctx,
-            { strokes: board.model.strokes, current: board.model.current, cursor: cursorRef.current },
+            {
+                strokes: board.model.strokes,
+                current: board.model.current,
+                cursor: cursorRef.current,
+                shapes: shapesRef.current,
+            },
             canvas.width,
             canvas.height,
         );
@@ -104,6 +112,7 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
             handRef.current = view;
             redrawWebcam();
         },
+        onPalmClear: board.clear,
     });
 
     const tracker = useHandTracker(mode, hand.handleFrame);
@@ -119,6 +128,12 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
 
     const hasInk = board.strokeCount > 0 || board.isDrawing;
     const help = TRACKER_HELP[tracker.status];
+
+    const shapes = hasInk ? (prediction.result?.shapes ?? null) : null;
+    useEffect(() => {
+        shapesRef.current = shapes ?? [];
+        redrawBoard();
+    }, [shapes, redrawBoard]);
 
     return (
         <>
@@ -170,13 +185,14 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
                         </figure>
 
                         <figure className="grid content-start gap-3">
-                            <div className="ring-1 ring-ink">
+                            <div className="relative ring-1 ring-ink">
                                 <BoardCanvas canvasRef={boardCanvas} board={board} />
+                                <PalmClearIndicator progress={hand.palmProgress} />
                             </div>
                             <figcaption className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 text-sm leading-relaxed text-graphite">
                                 <span className="max-w-[26rem]">
                                     <span className="font-serif text-base text-ink italic">Fig. 2</span> Lousa. Pinça
-                                    fechada risca, pinça aberta levanta a caneta.
+                                    fechada risca, pinça aberta levanta a caneta, mão espalmada por 1 s limpa tudo.
                                 </span>
                                 <span className="flex gap-2">
                                     <button
@@ -207,7 +223,7 @@ export default function ShapeGuesser({ model }: { model: ModelInfo | null }) {
                             <ModelCard model={model} />
                             <p className="text-sm leading-relaxed text-graphite">
                                 Atalhos: <kbd>C</kbd> ou <kbd>Esc</kbd> limpa a lousa, <kbd>Z</kbd> desfaz o último
-                                traço.
+                                traço. Gesto: mostre a mão aberta, dedos afastados, por 1 segundo para limpar.
                             </p>
                         </div>
                     </div>

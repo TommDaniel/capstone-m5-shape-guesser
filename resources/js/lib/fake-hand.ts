@@ -47,6 +47,30 @@ export function landmarksAt(center: Point, pinched: boolean): HandLandmark[] {
     ];
 }
 
+/** Straight finger from `base`, `angle` radians off "up" (+ = towards +x), as [base, j1, j2, tip]. */
+function ray(base: Point, angle: number, length: number): Point[] {
+    const tip = { x: base.x + Math.sin(angle) * length, y: base.y - Math.cos(angle) * length };
+    return [0, 1 / 3, 2 / 3, 1].map((t) => lerp(base, tip, t));
+}
+
+const DEG = Math.PI / 180;
+
+/**
+ * Open palm facing the camera: five straight, fanned-out fingers with the thumb spread wide
+ * (thumb–index ratio ≈ 1.3). The pinch midpoint sits at `center`, so the cursor stays where asked.
+ */
+export function palmAt(center: Point): HandLandmark[] {
+    const wrist = { x: 0, y: 0 };
+    const thumb = ray({ x: -0.04, y: -0.04 }, -70 * DEG, 0.15);
+    const index = ray({ x: -0.04, y: -0.17 }, -15 * DEG, 0.14);
+    const middle = ray({ x: 0, y: -PALM }, 0, 0.15);
+    const ring = ray({ x: 0.035, y: -0.165 }, 12 * DEG, 0.14);
+    const pinky = ray({ x: 0.065, y: -0.14 }, 25 * DEG, 0.11);
+    const points = [wrist, ...thumb, ...index, ...middle, ...ring, ...pinky];
+    const mid = { x: (thumb[3].x + index[3].x) / 2, y: (thumb[3].y + index[3].y) / 2 };
+    return points.map((p) => ({ x: p.x - mid.x + center.x, y: p.y - mid.y + center.y, z: 0 }));
+}
+
 /** Inverse of `cameraToBoard`: logical board px (640×480) → normalized unmirrored camera point. */
 export function boardToCamera(point: Point, margin = ACTIVE_MARGIN): Point {
     const span = 1 - 2 * margin;
@@ -58,4 +82,8 @@ export function boardToCamera(point: Point, margin = ACTIVE_MARGIN): Point {
 
 export function landmarksAtBoard(point: Point, pinched: boolean): HandLandmark[] {
     return landmarksAt(boardToCamera(point), pinched);
+}
+
+export function palmAtBoard(point: Point): HandLandmark[] {
+    return palmAt(boardToCamera(point));
 }

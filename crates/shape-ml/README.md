@@ -33,9 +33,11 @@ src/
 │   ├── trainer.rs       mini-batches, Adam/SGD, dropout, decaimento do LR, early stopping
 │   ├── experiments.rs   busca aleatória, robustez a seeds, ablação (std::thread)
 │   ├── metrics.rs       confusão, P/R/F1, por completion, palpite precoce
-│   └── report.rs        learning_curve.svg / confusion_matrix.svg (SVG à mão)
+│   ├── report.rs        learning_curve.svg / confusion_matrix.svg (SVG à mão)
+│   └── robustness.rs    teste de robustez v1 × v2 (gerador "à mão" independente)
+├── segment.rs           lousa com várias formas: agrupa traços, descarta riscos soltos
 ├── utils/               rng.rs (PCG32 + Box-Muller), time.rs (ISO-8601), checksum FNV-1a
-├── cli.rs               parsing de argumentos (testável) + comandos generate/train/evaluate/tune/seeds/ablate
+├── cli.rs               parsing de argumentos (testável) + comandos generate/train/evaluate/tune/seeds/ablate/robustness
 └── main.rs              binário `shape-ml` (só chama cli::main_with_args)
 ```
 
@@ -352,6 +354,34 @@ confirma que o paralelismo não afeta o resultado.)
   melhora a acurácia (treinar as 40 épocas fica +0,1 a +0,3 p.p.), mas economiza ~25% das épocas
   e protege contra sobreajuste se algo mudar.
 
+## Robustez: várias formas e riscos soltos (`segment`)
+
+O modelo foi treinado com **uma** forma por imagem. Na webcam, a lousa pode ter um risco solto
+(a pinça fechou sem querer) ou várias formas. Como o `rasterize` encaixa **tudo** na grade 28×28,
+um risco longe encolhe a forma num canto, e três formas viram um desenho que o modelo nunca viu.
+A correção é no pipeline, sem retreinar: `segment::classify_board` agrupa os traços por
+proximidade das bboxes (union-find, folga de 15% do lado maior), descarta grupos pequenos
+(< 20% do maior grupo ou < 3 pontos) que não sejam o atual e classifica cada grupo sozinho.
+
+`shape-ml robustness --model models/model.json --out models/robustness.json` mede isso com um
+gerador "à mão" **independente** do de treino (seed 7, 100 desenhos por classe e cenário) e grava
+`models/robustness.json` e `models/robustness.svg`:
+
+| Cenário | v1 `classify` | v2 `classify_board` |
+|---|---|---|
+| limpo, poucos pontos, câmera 16:9, overshoot, 50% desenhado | 100% | 100% |
+| traço quebrado em 4 | 100% | 99,7% |
+| tremor 6 px | 98,3% | 98,3% |
+| ganchos | 99,7% | 99,7% |
+| risco solto | 41,0% | 100% |
+| três formas na lousa (formas rotuladas certo) | 33,3% | 100% |
+| três formas na lousa (forma atual) | 45,0% | 100% |
+
+Nos cenários de uma forma só a v2 é praticamente idêntica à v1 (mesmo `classify`). A folga de
+agrupamento é um compromisso: com 2 × 15% (as duas caixas expandidas) riscos soltos próximos
+grudavam na forma (risco solto 90%); com 15% de distância máxima entre as caixas o risco solto vai
+a 100% e o custo é 1 traço quebrado em 300 virar um grupo à parte (99,7%).
+
 ## Como reproduzir
 
 Na raiz do repositório (tempos num Ryzen 5 5600X, 6 núcleos / 12 threads, release):
@@ -370,6 +400,8 @@ cargo run -p shape-ml --release -- seeds    --data data/ --seeds 1,2,3,4,5 --out
 # 4) ablação: seed 42 (≈22 s) e 5 seeds (≈95 s)
 cargo run -p shape-ml --release -- ablate   --data data/ --seed 42 --out models/ablation/
 cargo run -p shape-ml --release -- ablate   --data data/ --seeds 42,1,2,3,4 --out models/ablation/multiseed/
+# 5) robustez v1 × v2 (sem treino; ≈1 s)
+cargo run -p shape-ml --release -- robustness --model models/model.json --out models/robustness.json
 ```
 
 O `train` explícito equivalente ao padrão (é o que o `tune` imprime como "Reproduzir"):
@@ -390,6 +422,7 @@ Flags:
 - `seeds`: `--seeds 1,2,3`, `--threads` (base = config final + flags)
 - `ablate`: `--seed` ou `--seeds`, `--threads`
 - `evaluate`: `--out arquivo.json`
+- `robustness`: `--model`, `--out arquivo.json` (o `.svg` vai ao lado), `--seed` (7), `--samples` (100)
 
 Artefatos:
 

@@ -7,6 +7,7 @@
 //! shape-ml tune     --data data/ --trials 30 --seed 42 --out models/tuning/
 //! shape-ml seeds    --data data/ --seeds 1,2,3,4,5 --out models/seeds/
 //! shape-ml ablate   --data data/ --seed 42 --out models/ablation/
+//! shape-ml robustness --model models/model.json --out models/robustness.json
 //! ```
 
 use std::io::Write;
@@ -26,6 +27,7 @@ use crate::training::experiments::{
 };
 use crate::training::metrics::{Evaluation, evaluate, round4};
 use crate::training::report::{confusion_matrix_svg, learning_curve_svg};
+use crate::training::robustness::{robustness_json, robustness_svg, robustness_table, run_robustness};
 use crate::training::trainer::{TrainConfig, evaluate_loss, history_csv, train_samples};
 use crate::utils::time::now_iso8601;
 
@@ -39,6 +41,7 @@ USO:
   shape-ml tune     [--data DIR] [--trials N] [--seed N] [--out DIR] [--threads N] [TREINO...]
   shape-ml seeds    [--data DIR] [--seeds 1,2,3] [--out DIR] [--threads N] [TREINO...]
   shape-ml ablate   [--data DIR] [--seed N | --seeds 42,1,2] [--out DIR] [--threads N] [TREINO...]
+  shape-ml robustness [--model FILE] [--out FILE.json] [--seed N] [--samples N]
   shape-ml help
 
 TREINO (flags de hiperparâmetros, aceitas por train/tune/seeds/ablate):
@@ -48,6 +51,7 @@ TREINO (flags de hiperparâmetros, aceitas por train/tune/seeds/ablate):
 
 tune: busca aleatória; trial 0 = config manual; pontua só na validação (não lê test.json).
 seeds/ablate: partem da config final (padrão do train) e reportam validação e teste.
+robustness: v1 (classify) × v2 (classify_board) em cenários à mão; grava .json e .svg.
 ";
 
 /// Argumentos de `generate`.
@@ -92,6 +96,17 @@ pub struct EvaluateArgs {
     pub out: Option<PathBuf>,
 }
 
+/// Argumentos de `robustness`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RobustnessArgs {
+    pub model: PathBuf,
+    /// Relatório JSON; o SVG vai ao lado, com a extensão trocada.
+    pub out: PathBuf,
+    pub seed: u64,
+    /// Desenhos por classe e cenário.
+    pub samples: usize,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Generate(GenerateArgs),
@@ -100,6 +115,7 @@ pub enum Command {
     Tune(ExperimentArgs),
     Seeds(ExperimentArgs),
     Ablate(ExperimentArgs),
+    Robustness(RobustnessArgs),
     Help,
 }
 
@@ -284,6 +300,23 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
             }
             Ok(Command::Evaluate(a))
         }
+        "robustness" => {
+            let mut a = RobustnessArgs {
+                model: PathBuf::from("models/model.json"),
+                out: PathBuf::from("models/robustness.json"),
+                seed: 7,
+                samples: 100,
+            };
+            for (f, v) in flag_pairs(rest, &["--model", "--out", "--seed", "--samples"])? {
+                match f {
+                    "--model" => a.model = PathBuf::from(v),
+                    "--out" => a.out = PathBuf::from(v),
+                    "--seed" => a.seed = num(f, v)?,
+                    _ => a.samples = positive(f, v)?,
+                }
+            }
+            Ok(Command::Robustness(a))
+        }
         other => Err(format!("comando desconhecido: {other}")),
     }
 }
@@ -298,6 +331,7 @@ pub fn run(cmd: &Command, out: &mut dyn Write) -> Result<(), String> {
         Command::Tune(a) => run_tune(a, out).map(|_| ()),
         Command::Seeds(a) => run_seeds(a, out).map(|_| ()),
         Command::Ablate(a) => run_ablate(a, out).map(|_| ()),
+        Command::Robustness(a) => run_robustness_cmd(a, out),
     }
 }
 
@@ -793,6 +827,33 @@ pub fn run_ablate(a: &ExperimentArgs, out: &mut dyn Write) -> Result<Value, Stri
     Ok(summary)
 }
 
+/// `robustness`: v1 × v2 nos cenários de [`crate::training::robustness`].
+fn run_robustness_cmd(a: &RobustnessArgs, out: &mut dyn Write) -> Result<(), String> {
+    let model = Model::load(&a.model).map_err(|e| format!("{}: {e}", a.model.display()))?;
+    w(
+        out,
+        &format!(
+            "[INFO] Robustez: {} desenhos por classe e cenário, seed {}\n",
+            a.samples, a.seed
+        ),
+    )?;
+    let results = run_robustness(&model, a.seed, a.samples);
+    if let Some(dir) = a.out.parent().filter(|d| !d.as_os_str().is_empty()) {
+        create_dir(dir)?;
+    }
+    write_json(
+        &a.out,
+        &robustness_json(&results, &a.model.display().to_string(), a.seed, a.samples),
+    )?;
+    let svg = a.out.with_extension("svg");
+    write_file(&svg, &robustness_svg(&results))?;
+    w(out, &robustness_table(&results))?;
+    w(
+        out,
+        &format!("[INFO] Relatório salvo em {} e {}\n", a.out.display(), svg.display()),
+    )
+}
+
 fn run_evaluate(a: &EvaluateArgs, out: &mut dyn Write) -> Result<(), String> {
     let model = Model::load(&a.model).map_err(|e| format!("{}: {e}", a.model.display()))?;
     let samples = load_split(&a.data)?.samples;
@@ -941,6 +1002,33 @@ mod tests {
     }
 
     #[test]
+    fn parse_and_run_robustness() {
+        match parse_args(&args("robustness")).unwrap() {
+            Command::Robustness(r) => {
+                assert_eq!(r.out, PathBuf::from("models/robustness.json"));
+                assert_eq!((r.seed, r.samples), (7, 100));
+            }
+            c => panic!("{c:?}"),
+        }
+        let dir = std::env::temp_dir().join(format!("shape-ml-robustness-{}", std::process::id()));
+        let model = concat!(env!("CARGO_MANIFEST_DIR"), "/../../models/model.json");
+        let cmd = parse_args(&args(&format!(
+            "robustness --model {model} --out {}/r.json --seed 3 --samples 2",
+            dir.display()
+        )))
+        .unwrap();
+        let mut o = Vec::new();
+        run(&cmd, &mut o).unwrap();
+        assert!(String::from_utf8(o).unwrap().contains("três formas"));
+        let j: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("r.json")).unwrap()).unwrap();
+        assert_eq!(j["samples_per_class"], 2);
+        assert!(std::fs::read_to_string(dir.join("r.svg")).unwrap().starts_with("<svg"));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bad = parse_args(&args("robustness --model /nao/existe.json")).unwrap();
+        assert!(run(&bad, &mut Vec::new()).is_err());
+    }
+
+    #[test]
     fn rounding_for_json() {
         assert_eq!(serde_json::json!(round4(0.857_1)).to_string(), "0.8571");
         assert_eq!(f32_json(0.001).to_string(), "0.001");
@@ -966,6 +1054,8 @@ mod tests {
             "seeds --seed 1",
             "ablate --trials 3",
             "ablate --threads 0",
+            "robustness --samples 0",
+            "robustness --data x",
         ] {
             assert!(parse_args(&args(bad)).is_err(), "{bad}");
         }
